@@ -36,7 +36,7 @@ S.services = (S.services || DEF.services).filter((k) => SVC[k]);
 S.history = S.history || [];
 S.items.forEach((i, n) => { if (typeof i.order !== 'number') i.order = n; });
 let saveT;
-const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem('lyrix', JSON.stringify(S)); } catch {} }, 300); };
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem('lyrix', JSON.stringify(S)); } catch {} try { cloudPush(); } catch {} }, 300); };
 const sorted = () => S.items.slice().sort((a, b) => a.order - b.order);
 const reindex = (a) => a.forEach((i, n) => (i.order = n));
 
@@ -180,7 +180,7 @@ function renderSearch() {
   $('#libHits').textContent = q ? `${hits.length}` : '';
   $('#libSearch').innerHTML = q ? (hits.length ? hits.map(rowHTML).join('') : '<div class="hint" style="margin-top:0">В библиотеке ничего нет</div>') : '<div class="hint" style="margin-top:0">Начни вводить — тут появятся совпадения из твоей библиотеки</div>';
 }
-const APP_VER = '4';
+const APP_VER = '5';
 function renderSettings() {
   const st = S.settings;
   const tg = (k) => `<button class="tg ${st[k] ? 'on' : ''}" data-tg="${k}" aria-pressed="${!!st[k]}"></button>`;
@@ -195,6 +195,7 @@ function renderSettings() {
       ${opt('История', `${S.history.length} треков`, '<button class="sbtn red" data-act="clearhist">Очистить</button>')}</div>` +
     `<div class="sgrp"><h3>Как это работает</h3><div class="hint" style="margin:0 0 14px">YouTube Music и SoundCloud играют прямо в Lyrix. Spotify показывает свой плеер: без входа там 30-секундные отрывки, полные треки — по кнопке «Открыть в Spotify». Яндекс, VK, Deezer и Apple Music открываются в своих приложениях. Если заблокировать экран, Safari может поставить YouTube на паузу — это ограничение iPhone.</div></div>`;
   $('#impFile') && ($('#impFile').onchange = importFile);
+  try { renderAccount(); } catch {}
   $('#sets').insertAdjacentHTML('beforeend', `<div style="text-align:center;color:var(--mute);font-size:12px;padding:10px 0 4px">Lyrix для iPhone · версия ${APP_VER}</div>`);
 }
 
@@ -222,6 +223,7 @@ function ytState(e) {
   const s = e.data;
   np.playing = s === 1;
   if (s === 1 && pendingShuffle) { pendingShuffle = false; try { ytP.setShuffle(true); ytP.nextVideo(); } catch {} }
+  if (s === 0 && cur.lx) { lxNext(); return; }
   if (s === 0 && mode.repeat === 'one') { ytP.seekTo(0); ytP.playVideo(); }
   tick();
 }
@@ -247,7 +249,7 @@ async function playItem(it, opts = {}) {
   const s = SVC[it.svc];
   if (s.play === 'ext') { window.open(it.url, '_blank'); toast(`Открываю ${s.name}`); return; }
   stopOthers(it.svc);
-  cur = { svc: it.svc, item: it };
+  cur = { svc: it.svc, item: it, lx: opts.lx || null };
   np.title = it.title; np.artist = it.author || s.name; np.art = it.cover || ''; np.playing = false; np.pos = 0; np.dur = 0;
   mode.shuffle = !!opts.shuffle;
   stageFor(it.svc); accent(); openPlayer(); renderNp();
@@ -283,6 +285,7 @@ async function playItem(it, opts = {}) {
       scW.bind(E.PAUSE, () => { np.playing = false; tick(); });
       scW.bind(E.PLAY_PROGRESS, (e) => { np.pos = e.currentPosition / 1000; });
       scW.bind(E.FINISH, () => {
+        if (cur && cur.lx) return lxNext();
         if (mode.repeat === 'one') { scW.seekTo(0); scW.play(); return; }
         if (mode.shuffle) scW.getSounds((arr) => { if (arr && arr.length > 1) scW.skip(Math.floor(Math.random() * arr.length)); });
       });
@@ -294,7 +297,8 @@ async function playItem(it, opts = {}) {
       $('#spBox').innerHTML = '<div id="spEl"></div>';
       spAPI.createController($('#spEl'), { uri, width: '100%', height: 352 }, (c) => {
         spC = c;
-        c.addListener('playback_update', (e) => { np.playing = !e.data.isPaused; np.pos = e.data.position / 1000; np.dur = e.data.duration / 1000; tick(); });
+        c.addListener('playback_update', (e) => { np.playing = !e.data.isPaused; np.pos = e.data.position / 1000; np.dur = e.data.duration / 1000; tick();
+          if (cur && cur.lx && e.data.isPaused && e.data.duration > 0 && e.data.position >= e.data.duration - 700 && !cur.lxEnded) { cur.lxEnded = true; lxNext(); } });
         c.addListener('ready', () => { try { c.play(); } catch {} });
       });
     } else { spC.loadUri(uri); setTimeout(() => { try { spC.play(); } catch {} }, 600); }
@@ -305,6 +309,7 @@ function hintTap() { setTimeout(() => { if (cur && cur.svc === 'yt' && !np.playi
 
 function control(what) {
   if (!cur) return;
+  if (cur.lx && (what === 'next' || what === 'prev')) { what === 'next' ? lxNext() : lxPrev(); return; }
   const k = cur.svc;
   try {
     if (k === 'yt') {
@@ -713,7 +718,7 @@ async function ytTracks(url) {
 function scTracks(url, onUpdate) {
   return scReady.then(() => new Promise((res) => {
     if (!window.SC) return res([]);
-    const map = (arr) => (arr || []).map((x) => ({ t: x.title || '', a: (x.user && x.user.username) || '', img: (x.artwork_url || (x.user && x.user.avatar_url) || '').replace('-large.', '-t200x200.'), dur: (x.duration || 0) / 1000 }));
+    const map = (arr) => (arr || []).map((x) => ({ u: x.permalink_url || '', t: x.title || '', a: (x.user && x.user.username) || '', img: (x.artwork_url || (x.user && x.user.avatar_url) || '').replace('-large.', '-t200x200.'), dur: (x.duration || 0) / 1000 }));
     const grab = (first) => scProbe.getSounds((arr) => { const m = map(arr); if (first) res(m); else onUpdate(m); });
     const go = () => { grab(true); setTimeout(() => grab(false), 1800); setTimeout(() => grab(false), 4500); };
     const fr = $('#scProbe');
@@ -722,8 +727,9 @@ function scTracks(url, onUpdate) {
     setTimeout(() => res([]), 9000);
   }));
 }
+let plTracks = [];
 function plRow(n, t, a, img, dur, i) {
-  return `<button class="ptr" data-pti="${i}"><span class="qn">${n}</span><span class="qim">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span><span class="qx"><b>${esc(t || 'Трек ' + n)}</b><small>${esc(a || '')}</small></span>${dur ? `<span class="pdur">${fmt(dur)}</span>` : ''}</button>`;
+  return `<div class="ptr lxtr"><button class="lxplay" data-pti="${i}"><span class="qn">${n}</span><span class="qim">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span><span class="qx"><b>${esc(t || 'Трек ' + n)}</b><small>${esc(a || '')}</small></span>${dur ? `<span class="pdur">${fmt(dur)}</span>` : ''}</button><button class="lxadd" data-ptadd="${i}" aria-label="Добавить в плейлист"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>`;
 }
 async function openPl(it) {
   if (!['yt', 'sc', 'sp'].includes(it.svc)) return playItem(it);
@@ -739,16 +745,17 @@ async function openPl(it) {
   if (it.svc === 'sp') return put([]), ($('#plList').innerHTML = `<div class="qempty">Spotify не отдаёт список песен встроенному плееру. Нажми «Слушать», песни переключаются кнопками ⏮ ⏭.</div>`);
   if (it.svc === 'yt') {
     const tr = await ytTracks(it.url); if (tok !== plToken) return;
+    plTracks = tr.map((x) => ({ svc: 'yt', url: 'https://music.youtube.com/watch?v=' + x.id, kind: 'track', title: '', author: '', cover: `https://i.ytimg.com/vi/${x.id}/hqdefault.jpg` }));
     put(tr.map((x, i) => plRow(i + 1, '', '', `https://i.ytimg.com/vi/${x.id}/mqdefault.jpg`, 0, i)));
-    tr.slice(0, 60).forEach(async (x, i) => { const m = await ytTitle(x.id); const el = document.querySelector(`#plList [data-pti="${i}"]`); if (el && tok === plToken) { el.querySelector('b').textContent = m.t || 'Видео ' + (i + 1); el.querySelector('small').textContent = m.a; } });
+    tr.slice(0, 60).forEach(async (x, i) => { const m = await ytTitle(x.id); const el = document.querySelector(`#plList [data-pti="${i}"]`); if (plTracks[i]) { plTracks[i].title = m.t; plTracks[i].author = m.a; } if (el && tok === plToken) { el.querySelector('b').textContent = m.t || 'Видео ' + (i + 1); el.querySelector('small').textContent = m.a; } });
   }
   if (it.svc === 'sc') {
     const u = it.scApi || it.url;
-    const draw = (tr) => put(tr.map((x, i) => plRow(i + 1, x.t, x.a, x.img, x.dur, i)));
+    const draw = (tr) => { plTracks = tr.map((x) => ({ svc: 'sc', url: x.u, kind: 'track', title: x.t, author: x.a, cover: x.img })); put(tr.map((x, i) => plRow(i + 1, x.t, x.a, x.img, x.dur, i))); };
     draw(await scTracks(u, draw));
   }
 }
-function closePl() { $('#plv').classList.remove('on'); plToken++; }
+function closePl() { $('#plv').classList.remove('on'); plToken++; try { LX.open = null; if (LX.chan) { sb.removeChannel(LX.chan); LX.chan = null; } } catch {} }
 
 /* ================= свайп по мини-плееру: вправо — следующая, влево — назад ================= */
 (() => {
@@ -776,8 +783,286 @@ document.addEventListener('click', (e) => {
   const pt = t.closest('[data-pti]'); if (pt && plCur) { const i = +pt.dataset.pti; closePl(); return playItem(plCur, { index: i }); }
 }, true);
 
+
+/* ================= облако: аккаунт, синхронизация, плейлисты Lyrix ================= */
+const SB_URL = 'https://tmjcskqpmwibtnfvhnwu.supabase.co';
+const SB_KEY = 'sb_publishable_E1THWjk8w4G0gtPje6gFJA_GnNiCfXz';
+let sb = null, me = null, myProfile = null, cloudPulled = false, pushT = null;
+const LX = { mine: [], pub: [], items: {}, open: null, chan: null };
+const sbReady = loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js').then(async () => {
+  sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  sb.auth.onAuthStateChange((ev, session) => { const was = me && me.id; me = session ? session.user : null; if ((me && me.id) !== was) onAuth(); });
+  const { data } = await sb.auth.getSession(); me = data.session ? data.session.user : null; onAuth();
+}).catch(() => {});
+
+function ruErr(e) {
+  const m = (e && (e.message || e.error_description || e)) + '';
+  if (/Invalid login credentials/i.test(m)) return 'Неверная почта или пароль';
+  if (/Email not confirmed/i.test(m)) return 'Сначала подтверди почту — открой письмо от Supabase и нажми ссылку';
+  if (/already registered|already exists/i.test(m)) return 'Такая почта уже зарегистрирована — просто войди';
+  if (/Password should be at least/i.test(m)) return 'Пароль — минимум 6 символов';
+  if (/rate limit|too many/i.test(m)) return 'Слишком много попыток, подожди немного';
+  if (/invalid code/i.test(m)) return 'Код приглашения не найден';
+  if (/fetch|network/i.test(m)) return 'Нет связи с сервером';
+  return m.slice(0, 120);
+}
+async function onAuth() {
+  renderSettings(); renderLx();
+  if (!me) { LX.mine = []; LX.pub = []; renderLx(); return; }
+  try { const { data } = await sb.from('profiles').select('name').eq('id', me.id).maybeSingle(); myProfile = data; } catch {}
+  renderSettings();
+  await cloudPull();
+  await loadLx();
+  const pj = localStorage.getItem('lyrixJoin'); if (pj) { localStorage.removeItem('lyrixJoin'); joinLx(pj); }
+}
+function renderAccount() {
+  const box = $('#sets'); if (!box) return;
+  let html;
+  if (!sb) html = `<div class="sgrp acc"><h3>Аккаунт Lyrix</h3><div class="accnote">Подключаюсь к серверу…</div></div>`;
+  else if (!me) html = `<div class="sgrp acc"><h3>Аккаунт Lyrix</h3>
+    <div class="accnote">Войди, чтобы библиотека была одна на ПК и iPhone, и чтобы создавать плейлисты Lyrix с треками из любых площадок.</div>
+    <input class="ainp" id="aEmail" type="email" autocomplete="email" placeholder="Почта" inputmode="email">
+    <input class="ainp" id="aPass" type="password" autocomplete="current-password" placeholder="Пароль (от 6 символов)">
+    <input class="ainp" id="aName" autocomplete="nickname" placeholder="Имя (для регистрации)">
+    <div class="abtns"><button class="sbtn prim" id="aIn">Войти</button><button class="sbtn" id="aUp">Создать аккаунт</button></div>
+    <div class="accnote" id="aMsg"></div></div>`;
+  else html = `<div class="sgrp acc"><h3>Аккаунт Lyrix</h3>
+    <div class="accme"><span class="fav">${esc(((myProfile && myProfile.name) || me.email || '?')[0].toUpperCase())}</span><span class="fx"><b>${esc((myProfile && myProfile.name) || 'Без имени')}</b><small>${esc(me.email || '')}</small></span></div>
+    <div class="accnote">Библиотека синхронизируется с сервером. Плейлисты Lyrix — во вкладке «Библиотека».</div>
+    <div class="abtns"><button class="sbtn" id="aSync">Синхронизировать сейчас</button><button class="sbtn red" id="aOut">Выйти</button></div></div>`;
+  box.insertAdjacentHTML('afterbegin', html);
+  const msg = (t) => { const m = $('#aMsg'); if (m) m.textContent = t; };
+  if ($('#aIn')) $('#aIn').onclick = async () => {
+    const email = $('#aEmail').value.trim(), password = $('#aPass').value;
+    if (!email || !password) return msg('Введи почту и пароль');
+    msg('Вхожу…'); const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) msg(ruErr(error)); else toast('Ты вошёл в Lyrix');
+  };
+  if ($('#aUp')) $('#aUp').onclick = async () => {
+    const email = $('#aEmail').value.trim(), password = $('#aPass').value, name = $('#aName').value.trim() || email.split('@')[0];
+    if (!email || !password) return msg('Введи почту и пароль');
+    msg('Создаю аккаунт…');
+    const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: location.origin + location.pathname } });
+    if (error) return msg(ruErr(error));
+    if (data.session) toast('Аккаунт создан'); else msg('Готово! Мы отправили письмо на ' + email + '. Открой его, нажми ссылку подтверждения, потом вернись сюда и нажми «Войти».');
+  };
+  if ($('#aOut')) $('#aOut').onclick = async () => { await sb.auth.signOut(); toast('Ты вышел из аккаунта'); };
+  if ($('#aSync')) $('#aSync').onclick = async () => { await cloudPull(true); await loadLx(); toast('Синхронизировано'); };
+}
+
+/* --- синхронизация библиотеки --- */
+const libPayload = () => ({ items: S.items.map(({ id, svc, url, kind, title, author, cover, custom, scApi, added, order }) => ({ id, svc, url, kind, title, author, cover, custom, scApi, added, order })), friends: S.friends || [], services: S.services });
+function cloudPush() {
+  if (!sb || !me || !cloudPulled) return;
+  clearTimeout(pushT);
+  pushT = setTimeout(async () => { try { await sb.from('libraries').upsert({ user_id: me.id, data: libPayload(), updated_at: new Date().toISOString() }); } catch {} }, 1200);
+}
+async function cloudPull(force) {
+  if (!sb || !me) return;
+  try {
+    const { data, error } = await sb.from('libraries').select('data').eq('user_id', me.id).maybeSingle();
+    if (error) throw error;
+    const remote = data && data.data;
+    if (remote && Array.isArray(remote.items)) {
+      const have = new Set(S.items.map((i) => i.url)); let added = 0;
+      remote.items.forEach((r) => { if (r && r.url && !have.has(r.url)) { S.items.push({ ...r, id: r.id || 'i' + Date.now() + Math.random().toString(36).slice(2, 6) }); added++; } });
+      if (Array.isArray(remote.friends)) { const fn = new Set((S.friends || []).map((f) => f.name)); S.friends = S.friends || []; remote.friends.forEach((f) => { if (!fn.has(f.name)) S.friends.push(f); }); }
+      if (Array.isArray(remote.services)) S.services = [...new Set([...S.services, ...remote.services.filter((k) => SVC[k])])];
+      if (added) { S.items.sort((a, b) => a.order - b.order).forEach((i, n) => (i.order = n)); }
+      try { localStorage.setItem('lyrix', JSON.stringify(S)); } catch {}
+      renderAll(); renderFriends && renderFriends();
+    }
+    cloudPulled = true; cloudPush();
+  } catch (e) { if (force) toast(ruErr(e)); }
+}
+
+/* --- плейлисты Lyrix --- */
+async function loadLx() {
+  if (!sb || !me) return renderLx();
+  try {
+    const [{ data: pls }, { data: mem }] = await Promise.all([
+      sb.from('playlists').select('id,title,cover,owner,is_public,invite_code,created_at,playlist_items(count)').order('created_at', { ascending: false }),
+      sb.from('playlist_members').select('playlist_id,role').eq('user_id', me.id)
+    ]);
+    const memb = new Map((mem || []).map((m) => [m.playlist_id, m.role]));
+    const norm = (p) => ({ ...p, count: (p.playlist_items && p.playlist_items[0] && p.playlist_items[0].count) || 0, mine: p.owner === me.id, role: p.owner === me.id ? 'owner' : memb.get(p.id) || null });
+    const all = (pls || []).map(norm);
+    LX.mine = all.filter((p) => p.mine || p.role);
+    LX.pub = all.filter((p) => !p.mine && !p.role && p.is_public);
+  } catch {}
+  renderLx();
+}
+function lxCover(p, items) {
+  const its = items || LX.items[p.id] || [];
+  const covers = its.map((x) => x.cover).filter(Boolean).slice(0, 4);
+  if (p.cover) return `<img src="${esc(p.cover)}" alt="">`;
+  if (covers.length >= 4) return `<div class="lxq">${covers.map((c) => `<img src="${esc(c)}" alt="">`).join('')}</div>`;
+  if (covers.length) return `<img src="${esc(covers[0])}" alt="">`;
+  return `<div class="lxg">${esc((p.title || '?')[0].toUpperCase())}</div>`;
+}
+function renderLx() {
+  const box = $('#lxBox'); if (!box) return;
+  if (!me) { box.innerHTML = `<div class="lxhead"><h2>Плейлисты Lyrix</h2></div><button class="lxlogin" data-go="settings"><b>Войди в аккаунт Lyrix</b><span>Чтобы собирать свои плейлисты из треков YouTube, SoundCloud и Spotify вместе и слушать их с друзьями</span></button>`; return; }
+  const row = (p) => `<button class="lxrow" data-lx="${p.id}"><span class="lxc">${lxCover(p)}</span><span class="fx"><b>${esc(p.title)}</b><small>${p.count} ${p.count === 1 ? 'трек' : p.count > 1 && p.count < 5 ? 'трека' : 'треков'}${p.mine ? '' : p.role ? ' · общий' : ''}${p.is_public ? ' · публичный' : ''}</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button>`;
+  box.innerHTML = `<div class="lxhead"><h2>Плейлисты Lyrix</h2><button class="lxnew" data-act="lxnew">+ Создать</button></div>
+    ${LX.mine.length ? LX.mine.map(row).join('') : `<div class="accnote" style="padding:4px 2px 10px">Создай плейлист и добавляй в него песни кнопкой «+» — с любой площадки.</div>`}
+    <button class="lxjoin" data-act="lxjoin">Вступить по приглашению</button>
+    ${LX.pub.length ? `<div class="lxhead" style="margin-top:14px"><h2>Публичные</h2></div>${LX.pub.slice(0, 20).map(row).join('')}` : ''}`;
+}
+async function lxItems(pid) {
+  const { data, error } = await sb.from('playlist_items').select('id,svc,url,kind,title,author,cover,added_by,position').eq('playlist_id', pid).order('position', { ascending: true });
+  if (error) throw error;
+  LX.items[pid] = data || []; return LX.items[pid];
+}
+function lxFind(pid) { return LX.mine.find((p) => p.id === pid) || LX.pub.find((p) => p.id === pid); }
+async function openLx(pid) {
+  const p = lxFind(pid); if (!p) return;
+  LX.open = pid; const tok = ++plToken; plCur = null;
+  $('#plv').style.setProperty('--c', 'var(--acc)');
+  $('#plBg').style.backgroundImage = 'none';
+  const head = (items) => {
+    const svcs = [...new Set(items.map((x) => x.svc))].filter((k) => SVC[k]);
+    const canEdit = p.mine || p.role === 'editor';
+    $('#plHead').innerHTML = `<div class="plcv lxbig">${lxCover(p, items)}</div>
+      <h2>${esc(p.title)}</h2><div class="pls">Плейлист Lyrix · ${items.length} ${items.length === 1 ? 'трек' : items.length > 1 && items.length < 5 ? 'трека' : 'треков'}${svcs.length ? ' · ' + svcs.map((k) => `<i class="dot" style="background:${SVC[k].c}"></i>`).join('') : ''}</div>
+      <div class="plb"><button class="plgo" data-lxact="play" style="background:linear-gradient(120deg,var(--acc),var(--acc2));color:#fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Слушать</button><button class="plsh" data-lxact="shuffle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Перемешать</button></div>
+      <div class="lxacts">${canEdit ? `<button data-lxact="addlink">+ Ссылка</button>` : ''}${p.mine || p.role ? `<button data-lxact="invite">Пригласить</button>` : `<button data-lxact="follow">Сохранить себе</button>`}${p.mine ? `<button data-lxact="public">${p.is_public ? 'Сделать личным' : 'Сделать публичным'}</button><button data-lxact="delete" class="red">Удалить</button>` : p.role ? `<button data-lxact="leave" class="red">Выйти</button>` : ''}</div>`;
+  };
+  const body = (items) => {
+    const canEdit = p.mine || p.role === 'editor';
+    $('#plList').innerHTML = items.length ? items.map((x, i) => `<div class="ptr lxtr"><button class="lxplay" data-lxi="${i}"><span class="qn">${i + 1}</span><span class="qim">${x.cover ? `<img src="${esc(x.cover)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span><span class="qx"><b>${esc(x.title || 'Трек')}</b><small><i class="dot" style="background:${(SVC[x.svc] || SVC.yt).c}"></i>${esc(x.author || (SVC[x.svc] || {}).name || '')}</small></span></button>${canEdit ? `<button class="lxdel" data-lxdel="${x.id}" aria-label="Убрать"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : ''}</div>`).join('')
+      : `<div class="qempty">Тут пока пусто.<br>Открой любой плейлист YouTube или SoundCloud и жми «+» у песни — или добавь ссылку на трек кнопкой «+ Ссылка».</div>`;
+  };
+  head(LX.items[pid] || []); $('#plList').innerHTML = `<div class="qempty"><span class="spin"></span>Загружаю…</div>`;
+  $('#plv').classList.add('on');
+  try { const items = await lxItems(pid); if (tok !== plToken) return; head(items); body(items); } catch (e) { $('#plList').innerHTML = `<div class="qempty">${esc(ruErr(e))}</div>`; }
+  // реальное время: изменения от друзей сразу видны
+  try {
+    if (LX.chan) sb.removeChannel(LX.chan);
+    LX.chan = sb.channel('pl-' + pid).on('postgres_changes', { event: '*', schema: 'public', table: 'playlist_items', filter: 'playlist_id=eq.' + pid }, async () => {
+      if (LX.open !== pid) return; const items = await lxItems(pid); head(items); body(items); loadLx();
+    }).subscribe();
+  } catch {}
+  LX.redraw = async () => { const items = await lxItems(pid); head(items); body(items); };
+}
+const lxTrack = (x) => ({ id: 'lx_' + x.id, svc: x.svc, url: x.url, kind: x.kind || 'track', title: x.title || 'Трек', author: x.author || '', cover: x.cover || '', temp: true, order: 0 });
+function lxPlay(pid, idx, shuffle) {
+  let list = (LX.items[pid] || []).filter((x) => SVC[x.svc] && SVC[x.svc].play !== 'ext');
+  if (!list.length) return toast('В плейлисте пока нет треков, которые играют в Lyrix');
+  if (shuffle) { list = list.slice(); for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } idx = 0; }
+  else if (idx != null) { const want = (LX.items[pid] || [])[idx]; idx = Math.max(0, list.indexOf(want)); }
+  closePl();
+  playItem(lxTrack(list[idx || 0]), { lx: { pid, list, idx: idx || 0 } });
+}
+function lxNext() {
+  if (!cur || !cur.lx) return; const L = cur.lx;
+  let n = L.idx + 1;
+  if (n >= L.list.length) { if (mode.repeat === 'all') n = 0; else { np.playing = false; renderNp(); return toast('Плейлист закончился'); } }
+  playItem(lxTrack(L.list[n]), { lx: { ...L, idx: n } });
+}
+function lxPrev() {
+  if (!cur || !cur.lx) return; const L = cur.lx;
+  if (np.pos > 4) { try { if (cur.svc === 'yt') ytP.seekTo(0); if (cur.svc === 'sc') scW.seekTo(0); if (cur.svc === 'sp') spC.seek(0); } catch {} return; }
+  const n = Math.max(0, L.idx - 1); playItem(lxTrack(L.list[n]), { lx: { ...L, idx: n } });
+}
+async function lxCreate(title, firstTrack) {
+  if (!me) { toast('Сначала войди в аккаунт Lyrix'); go('settings'); return null; }
+  const { data, error } = await sb.from('playlists').insert({ title: title.slice(0, 120), owner: me.id }).select('id,title,cover,owner,is_public,invite_code,created_at').single();
+  if (error) { toast(ruErr(error)); return null; }
+  if (firstTrack) await lxAdd(data.id, firstTrack, true);
+  await loadLx(); return data;
+}
+async function lxAdd(pid, t, silent) {
+  const row = { playlist_id: pid, svc: t.svc, url: t.url, kind: t.kind || 'track', title: (t.title || '').slice(0, 300), author: (t.author || '').slice(0, 200), cover: t.cover || null, added_by: me.id };
+  const { error } = await sb.from('playlist_items').insert(row);
+  if (error) { toast(ruErr(error)); return false; }
+  const p = lxFind(pid); if (!silent) toast(`Добавлено в «${p ? p.title : 'плейлист'}»`);
+  loadLx(); if (LX.open === pid && LX.redraw) LX.redraw();
+  return true;
+}
+function newLxSheet(firstTrack) {
+  sheet(`<div class="shh"><h3>Новый плейлист Lyrix</h3><small>Можно добавлять треки с любых площадок</small></div>
+    <input class="ainp" id="lxTitle" placeholder="Название" maxlength="120">
+    <button class="sbtn wide prim" id="lxMake">Создать</button>`);
+  setTimeout(() => $('#lxTitle') && $('#lxTitle').focus(), 350);
+  $('#lxMake').onclick = async () => { const t = $('#lxTitle').value.trim(); if (!t) return toast('Придумай название'); const p = await lxCreate(t, firstTrack); if (p) { closeSheet(); toast(firstTrack ? `Создан «${p.title}» и трек добавлен` : `Создан «${p.title}»`); } };
+}
+function addToSheet(t) {
+  if (!t || !t.url) return toast('Не получилось узнать, что это за трек');
+  const s = SVC[t.svc] || SVC.yt;
+  const editable = LX.mine.filter((p) => p.mine || p.role === 'editor');
+  const head = `<div class="shh"><h3>Добавить в плейлист</h3><small><i class="dot" style="background:${s.c}"></i>${esc(t.title || 'Трек')}${t.author ? ' · ' + esc(t.author) : ''}</small></div>`;
+  const lx = !me ? `<button class="lxrow" data-go="settings" data-closesheet><span class="lxc"><div class="lxg">L</div></span><span class="fx"><b>Войти в аккаунт Lyrix</b><small>Плейлисты Lyrix хранятся на сервере</small></span></button>`
+    : `<div class="adsec">Плейлисты Lyrix</div>${editable.map((p) => `<button class="lxrow" data-addto="${p.id}"><span class="lxc">${lxCover(p)}</span><span class="fx"><b>${esc(p.title)}</b><small>${p.count} треков${p.mine ? '' : ' · общий'}</small></span></button>`).join('')}
+      <button class="lxrow" data-act="lxnewwith"><span class="lxc"><div class="lxg">+</div></span><span class="fx"><b>Новый плейлист Lyrix</b><small>Создать и сразу добавить</small></span></button>`;
+  sheet(head + lx + `<div class="adsec">Свой плейлист в ${s.name}</div><button class="lxrow" data-openext="${esc(t.url)}"><span class="lxc">${icon(t.svc in SVC ? t.svc : 'yt')}</span><span class="fx"><b>Открыть в ${s.name}</b><small>Там нажми «Добавить в плейлист» — это делается в самом сервисе</small></span></button>`);
+  LX.pending = t;
+}
+async function currentTrack() {
+  if (!cur) return null;
+  const it = cur.item;
+  if (cur.lx || it.kind === 'track' && !/[?&]list=/.test(it.url)) return { svc: it.svc, url: it.url, kind: 'track', title: np.title || it.title, author: np.artist || it.author, cover: np.art || it.cover };
+  if (cur.svc === 'yt') { try { const d = ytP.getVideoData(); if (d && d.video_id) return { svc: 'yt', url: 'https://music.youtube.com/watch?v=' + d.video_id, kind: 'track', title: d.title, author: d.author, cover: `https://i.ytimg.com/vi/${d.video_id}/hqdefault.jpg` }; } catch {} }
+  if (cur.svc === 'sc') return new Promise((res) => { try { scW.getCurrentSound((x) => res(x && x.permalink_url ? { svc: 'sc', url: x.permalink_url, kind: 'track', title: x.title, author: x.user && x.user.username, cover: (x.artwork_url || (x.user && x.user.avatar_url) || '').replace('-large.', '-t500x500.') } : null)); } catch { res(null); } });
+  if (cur.svc === 'sp') return null;
+  return null;
+}
+function joinSheet() {
+  if (!me) { toast('Сначала войди в аккаунт Lyrix'); return go('settings'); }
+  sheet(`<div class="shh"><h3>Вступить в плейлист</h3><small>Вставь ссылку-приглашение или код</small></div><input class="ainp" id="joinCode" placeholder="https://…#join=… или код"><button class="sbtn wide prim" id="joinOk">Вступить</button>`);
+  $('#joinOk').onclick = () => { const v = $('#joinCode').value.trim(); const m = v.match(/join=([a-z0-9]+)/i); joinLx(m ? m[1] : v); };
+}
+async function joinLx(code) {
+  if (!code) return;
+  if (!me) { localStorage.setItem('lyrixJoin', code); toast('Войди в аккаунт — и плейлист откроется'); return go('settings'); }
+  const { data, error } = await sb.rpc('lx_join', { code });
+  if (error) return toast(ruErr(error));
+  closeSheet(); await loadLx(); go('lib'); toast('Ты в плейлисте!'); openLx(data);
+}
+async function lxAction(a) {
+  const pid = LX.open, p = lxFind(pid); if (!p) return;
+  if (a === 'play' || a === 'shuffle') return lxPlay(pid, 0, a === 'shuffle');
+  if (a === 'invite') {
+    const link = location.origin + location.pathname + '#join=' + p.invite_code;
+    const text = `Залетай в мой плейлист «${p.title}» в Lyrix: ${link}\nИли код: ${p.invite_code}`;
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch {} }
+    try { await navigator.clipboard.writeText(text); toast('Приглашение скопировано'); } catch { sheet(`<div class="shh"><h3>Приглашение</h3><small>Скопируй и отправь другу</small></div><textarea class="ta" rows="4" readonly>${esc(text)}</textarea>`); }
+  }
+  if (a === 'public') { const { error } = await sb.from('playlists').update({ is_public: !p.is_public }).eq('id', pid); if (error) return toast(ruErr(error)); p.is_public = !p.is_public; toast(p.is_public ? 'Теперь его видят все в «Публичных»' : 'Плейлист снова личный'); openLx(pid); loadLx(); }
+  if (a === 'delete') { if (!confirm(`Удалить плейлист «${p.title}» у всех участников?`)) return; const { error } = await sb.from('playlists').delete().eq('id', pid); if (error) return toast(ruErr(error)); closePl(); toast('Плейлист удалён'); loadLx(); }
+  if (a === 'leave') { const { error } = await sb.from('playlist_members').delete().eq('playlist_id', pid).eq('user_id', me.id); if (error) return toast(ruErr(error)); closePl(); toast('Ты вышел из плейлиста'); loadLx(); }
+  if (a === 'follow') { const n = await lxCreate(p.title, null); if (n) { for (const x of LX.items[pid] || []) await lxAdd(n.id, x, true); toast('Сохранено в твои плейлисты'); loadLx(); } }
+  if (a === 'addlink') {
+    sheet(`<div class="shh"><h3>Добавить по ссылке</h3><small>Трек с YouTube, SoundCloud или Spotify</small></div><input class="ainp" id="lxLink" placeholder="Вставь ссылку на трек"><button class="sbtn wide" id="lxPaste">Вставить из буфера</button><button class="sbtn wide prim" id="lxLinkOk">Добавить</button>`);
+    $('#lxPaste').onclick = async () => { try { $('#lxLink').value = await navigator.clipboard.readText(); } catch { toast('Вставь вручную: долгий тап → Вставить'); } };
+    $('#lxLinkOk').onclick = async () => {
+      const pr = parse($('#lxLink').value); if (!pr) return toast('Не похоже на ссылку на трек');
+      const m = await meta(pr.svc, pr.url).catch(() => null);
+      const ok = await lxAdd(pid, { svc: pr.svc, url: pr.url, kind: (m && m.kind) || pr.kind, title: (m && m.title) || KIND[pr.kind] || 'Трек', author: m && m.author, cover: m && m.cover }); if (ok) closeSheet();
+    };
+  }
+}
+document.addEventListener('click', async (e) => {
+  const t = e.target;
+  const lxr = t.closest('[data-lx]'); if (lxr) { e.stopImmediatePropagation(); closeSheet(); return openLx(lxr.dataset.lx); }
+  const la = t.closest('[data-lxact]'); if (la) { e.stopImmediatePropagation(); return lxAction(la.dataset.lxact); }
+  const li = t.closest('[data-lxi]'); if (li && LX.open) { e.stopImmediatePropagation(); return lxPlay(LX.open, +li.dataset.lxi); }
+  const ld = t.closest('[data-lxdel]'); if (ld) { e.stopImmediatePropagation(); const { error } = await sb.from('playlist_items').delete().eq('id', ld.dataset.lxdel); if (error) return toast(ruErr(error)); toast('Трек убран'); LX.redraw && LX.redraw(); loadLx(); return; }
+  const at = t.closest('[data-addto]'); if (at && LX.pending) { e.stopImmediatePropagation(); closeSheet(); return lxAdd(at.dataset.addto, LX.pending); }
+  const ox = t.closest('[data-openext]'); if (ox) { e.stopImmediatePropagation(); closeSheet(); return window.open(ox.dataset.openext, '_blank'); }
+  const pa = t.closest('[data-ptadd]'); if (pa) { e.stopImmediatePropagation(); const tr = (plTracks || [])[+pa.dataset.ptadd]; return addToSheet(tr); }
+  if (t.closest('[data-closesheet]')) closeSheet();
+  const act = t.closest('[data-act]') && t.closest('[data-act]').dataset.act;
+  if (act === 'lxnew') { e.stopImmediatePropagation(); if (!me) { toast('Сначала войди в аккаунт Lyrix'); return go('settings'); } return newLxSheet(null); }
+  if (act === 'lxnewwith') { e.stopImmediatePropagation(); return newLxSheet(LX.pending); }
+  if (act === 'lxjoin') { e.stopImmediatePropagation(); return joinSheet(); }
+  if (act === 'addcur') { e.stopImmediatePropagation(); const tr = await currentTrack(); if (!tr) return toast(cur && cur.svc === 'sp' ? 'Spotify не говорит, какой трек играет — добавь его ссылкой в плейлисте Lyrix' : 'Сейчас ничего не играет'); return addToSheet(tr); }
+}, true);
+// приглашение по ссылке #join=…
+(() => { const m = location.hash.match(/join=([a-z0-9]+)/i); if (m) { history.replaceState(null, '', location.pathname); const go_ = () => joinLx(m[1]); if (me) go_(); else { localStorage.setItem('lyrixJoin', m[1]); setTimeout(() => { if (!me) { toast('Войди в аккаунт — и плейлист откроется', 3500); go('settings'); } }, 2500); } } })();
+
 window.__lxS = () => S; window.__lxT = { makeShareCode, readShareCode, queueSheet, myCodeSheet, openPl };
-accent(); renderAll(); renderFriends(); go('home');
+accent(); renderAll(); renderFriends(); renderLx(); go('home');
 for (const it of S.items) if (!it.cover) enrich(it);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
