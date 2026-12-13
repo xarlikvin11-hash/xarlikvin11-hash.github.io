@@ -28,12 +28,12 @@ svg{display:block;flex:none}
 body.noanim *,body.noanim *::before,body.noanim *::after{animation:none!important;transition-duration:.01ms!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .aurora{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-.aurora i{position:absolute;width:120vw;height:120vw;border-radius:50%;filter:blur(80px);opacity:.35;transition:background 1s}
-.aurora i:nth-child(1){background:var(--acc);top:-60vw;left:-40vw;animation:drift 22s ease-in-out infinite alternate}
-.aurora i:nth-child(2){background:var(--acc2);bottom:-70vw;right:-50vw;animation:drift 28s ease-in-out infinite alternate-reverse}
-.aurora .cover{position:absolute;inset:-20%;background-size:cover;background-position:center;filter:blur(70px) saturate(1.6);opacity:0;transition:opacity 1s}
+.aurora i{position:absolute;width:170vw;height:170vw;border-radius:50%;opacity:.42;will-change:transform;transform:translateZ(0)}
+.aurora i:nth-child(1){background:radial-gradient(closest-side,var(--acc),transparent);top:-85vw;left:-65vw;animation:drift 22s ease-in-out infinite alternate}
+.aurora i:nth-child(2){background:radial-gradient(closest-side,var(--acc2),transparent);bottom:-95vw;right:-75vw;animation:drift 28s ease-in-out infinite alternate-reverse}
+.aurora .cover{position:absolute;inset:-20%;background-size:cover;background-position:center;filter:blur(70px) saturate(1.6);opacity:0;transition:opacity 1s;will-change:opacity;transform:translateZ(0)}
 .aurora .cover.on{opacity:.3}
-@keyframes drift{to{transform:translate(15vw,10vw) scale(1.1)}}
+@keyframes drift{to{transform:translate3d(15vw,10vw,0) scale(1.1)}}
 @keyframes rise{from{opacity:0;transform:translateY(18px)}}
 @keyframes pop{40%{transform:scale(1.2)}}
 @keyframes eq{0%,100%{height:3px}50%{height:14px}}
@@ -56,6 +56,15 @@ body.noanim *,body.noanim *::before,body.noanim *::after{animation:none!importan
 .sec{display:flex;align-items:baseline;justify-content:space-between;margin:26px 0 12px}
 .sec h2{font:600 17px Unbounded,sans-serif}
 .sec button,.sec span{color:var(--mute);font-size:13px;font-weight:700}
+
+/* полировка: отклик на нажатия, плавность, без лишних перерисовок */
+.sbtn,.frb,.lxnew,.lxjoin,.chip,.lxrow,.frc,.lxacts button,.plgo,.plsh,.lfx,.lxadd,.lxdel,.lxplay{transition:transform .18s var(--spring),background .2s,opacity .2s}
+.sbtn:active,.frb:active,.lxnew:active,.lxjoin:active,.chip:active,.lxacts button:active,.plgo:active,.plsh:active{transform:scale(.95)}
+.frc:active,.lxrow:active{transform:scale(.98)}
+img{-webkit-user-drag:none}
+.scr{scroll-behavior:smooth;contain:layout paint}
+.mini,.nav{transform:translateZ(0)}
+.player .bg,.plbg,.hero .bgart{transform:translateZ(0)}
 </style>
 </head>
 <body>
@@ -188,6 +197,25 @@ body.noanim *,body.noanim *::before,body.noanim *::after{animation:none!importan
 .adsec{color:var(--mute);font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin:12px 2px 8px}
 .qx small .dot{display:inline-block;margin-right:5px;vertical-align:1px}
 </style>
+<style>
+/* друзья в Lyrix */
+.lfbox{border-radius:20px;padding:14px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);margin-bottom:12px}
+.lfcode{display:flex;align-items:center;gap:10px;margin-bottom:10px}.lfcode span{flex:1}.lfcode small{display:block;color:var(--mute);font-size:12px}
+.lfcode b{font:800 22px Unbounded,sans-serif;letter-spacing:.06em}.lfcode .sbtn{height:40px}
+.lfadd{display:flex;gap:8px}.lfadd .ainp{margin:0;flex:1;min-width:0;text-transform:uppercase;letter-spacing:.05em;font-weight:700}.lfadd .ainp::placeholder{text-transform:none;letter-spacing:0;font-weight:500}.lfadd .sbtn{height:46px}
+.lfpriv{display:flex;align-items:center;gap:12px;margin-top:12px}.lfpriv span{flex:1}.lfpriv b{display:block;font-size:14.5px}.lfpriv small{color:var(--mute);font-size:12.5px}
+.lfempty{color:var(--mute);font-size:13.5px;text-align:center;padding:14px;border:1.5px dashed var(--line);border-radius:16px;margin-bottom:10px}
+.lfc{border-radius:18px;padding:12px;margin-bottom:10px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);animation:rise .45s var(--ease) both;animation-delay:calc(var(--i) * 40ms)}
+.lfc.live{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 18%,transparent),var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 40%,transparent)}
+.lfh{display:flex;align-items:center;gap:12px}.lfh .fav{width:44px;height:44px;font-size:17px}.lfh .fav img{width:100%;height:100%;object-fit:cover}
+.lfh .fx{flex:1;min-width:0}.lfh b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lfh small{color:var(--mute);font-size:12.5px;display:flex;align-items:center;gap:6px}
+.lfc.live .lfh small{color:#7dffb5}
+.lfpulse{width:8px;height:8px;border-radius:50%;background:#3dff8f;animation:lfp 1.6s infinite}@keyframes lfp{0%{box-shadow:0 0 0 0 #3dff8f88}70%,100%{box-shadow:0 0 0 8px transparent}}
+.lfx{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--mute)}
+.lft{width:100%;display:flex;align-items:center;gap:12px;margin-top:10px;padding:8px;border-radius:14px;background:rgba(0,0,0,.2);color:var(--ink);text-align:left}
+.lft:active{transform:scale(.98)}.lft .fx{flex:1;min-width:0}.lft b,.lft small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lft small{color:var(--mute);font-size:12.5px}.lft small .dot{display:inline-block;margin-right:5px}
+.lfcv{width:46px;height:46px;border-radius:10px;overflow:hidden;flex:none;background:rgba(255,255,255,.07)}.lfcv img{width:100%;height:100%;object-fit:cover}
+</style>
 <div class="screens">
   <section class="scr on" id="home">
     <div class="hdr" style="--i:0"><img src="logo.png" alt=""><div style="flex:1"><h1><span id="greet">Привет</span></h1><div class="sub" id="today"></div></div><button class="rbtn" data-go="settings" aria-label="Настройки"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M4.9 19.1 7 17m10-10 2.1-2.1"/></svg></button></div>
@@ -255,7 +283,8 @@ body.noanim *,body.noanim *::before,body.noanim *::after{animation:none!importan
 
   <section class="scr" id="friends">
     <div class="hdr" style="--i:0"><div style="flex:1"><h1>Друзья</h1><div class="sub" id="frSub"></div></div></div>
-    <div class="frbtns" style="--i:1"><button class="frb prim" data-act="addfriend"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Добавить друга</button><button class="frb" data-act="mycode"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>Мой код</button></div>
+    <div id="lfBox" style="--i:1"></div>
+    <div class="frbtns" style="--i:1"><button class="frb prim" data-act="addfriend"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Плейлисты</button><button class="frb" data-act="mycode"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>Поделиться</button></div>
     <div id="frList" style="--i:2"></div>
   </section>
   <section class="scr" id="settings">
@@ -390,6 +419,6 @@ body.noanim *,body.noanim *::before,body.noanim *::after{animation:none!importan
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
