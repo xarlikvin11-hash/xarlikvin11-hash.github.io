@@ -74,7 +74,7 @@ function scJsonp(url) {
   return new Promise((res, rej) => {
     const cb = '__lxsc' + Date.now() + Math.floor(Math.random() * 1e4), s = document.createElement('script');
     const done = () => { clearTimeout(to); try { delete window[cb]; } catch {} s.remove(); };
-    const to = setTimeout(() => { done(); rej(new Error('timeout')); }, 9000);
+    const to = setTimeout(() => { done(); rej(new Error('timeout')); }, 4000);
     window[cb] = (j) => { done(); res(j); };
     s.onerror = () => { done(); rej(new Error('net')); };
     s.src = 'https://soundcloud.com/oembed?format=js&callback=' + cb + '&url=' + enc(url);
@@ -125,15 +125,15 @@ function accent() {
 /* ================= отрисовка ================= */
 function cardHTML(i, n = 0) {
   const s = SVC[i.svc];
-  return `<div class="card" data-play="${esc(i.id)}" data-item="${esc(i.id)}" style="--c:${s.c};--i:${n}">
+  return `<div class="card" data-open="${esc(i.id)}" data-item="${esc(i.id)}" style="--c:${s.c};--i:${n}">
     <div class="art">${i.cover ? `<img src="${esc(i.cover)}" alt="" loading="lazy">` : `<div class="gen" style="background:linear-gradient(135deg,${s.acc.join(',')})">${esc((i.title || '?')[0].toUpperCase())}</div>`}
       <span class="badge"><i class="dot" style="background:${s.c}"></i>${s.name}</span>
-      <span class="pl"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span></div>
+      <span class="pl" data-play="${esc(i.id)}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span></div>
     <h3>${esc(i.title)}</h3><p>${esc(KIND[i.kind] || 'Плейлист')}${i.author ? ' · ' + esc(i.author) : ''}</p></div>`;
 }
 function rowHTML(i) {
   const s = SVC[i.svc];
-  return `<div class="lrow" data-play="${esc(i.id)}" data-item="${esc(i.id)}">
+  return `<div class="lrow" data-open="${esc(i.id)}" data-item="${esc(i.id)}">
     ${i.cover ? `<img src="${esc(i.cover)}" alt="" loading="lazy">` : `<div class="ph"><div class="gen" style="background:linear-gradient(135deg,${s.acc.join(',')});font-size:20px">${esc((i.title || '?')[0].toUpperCase())}</div></div>`}
     <div style="min-width:0;flex:1"><div class="t">${esc(i.title)}</div><div class="s"><i class="dot" style="background:${s.c}"></i>${KIND[i.kind] || 'Плейлист'} · ${s.name}</div></div>
     <button class="more" data-more="${esc(i.id)}" aria-label="Ещё"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>`;
@@ -253,8 +253,8 @@ async function playItem(it, opts = {}) {
     await ytReady;
     const { list, v } = ytIds(it.url);
     try {
-      if (list && !v) { pendingShuffle = !!opts.shuffle; ytP.loadPlaylist({ list, listType: 'playlist', index: 0 }); }
-      else if (v && list) { ytP.loadPlaylist({ list, listType: 'playlist', index: 0 }); }
+      if (list && !v) { pendingShuffle = !!opts.shuffle && opts.index == null; ytP.loadPlaylist({ list, listType: 'playlist', index: opts.index || 0 }); }
+      else if (v && list) { ytP.loadPlaylist({ list, listType: 'playlist', index: opts.index || 0 }); }
       else ytP.loadVideoById(v);
       ytP.setLoop(mode.repeat === 'all');
     } catch {}
@@ -262,14 +262,15 @@ async function playItem(it, opts = {}) {
   } else if (it.svc === 'sc') {
     await scReady;
     if (!window.SC) return toast('Нет связи с SoundCloud — проверь интернет');
-    if (!it.scApi) {
-      const r = await scResolve(it.url);
-      if (r && r.api) { it.scApi = r.api; if (r.title && !it.custom && /^(Трек|Плейлист|Ссылка)$/.test(it.title)) it.title = r.title; if (r.cover && !it.cover) it.cover = r.cover; save(); renderNp(); }
-      else if (/on\.soundcloud\.com/.test(it.url)) return toast('SoundCloud не открыл короткую ссылку. Открой трек в браузере и скопируй полную ссылку soundcloud.com/…', 4500);
-    }
+    const short = /on\.soundcloud\.com/.test(it.url);
+    const fill = (r) => { if (!r || !r.api) return false; it.scApi = r.api; if (r.title && !it.custom && /^(Трек|Плейлист|Ссылка)$/.test(it.title)) it.title = r.title; if (r.cover && !it.cover) it.cover = r.cover; save(); return true; };
+    if (!it.scApi && short) {
+      // короткой ссылке без настоящего адреса играть нечем — ждём (максимум ~4 с)
+      if (!fill(await scResolve(it.url))) return toast('SoundCloud не открыл короткую ссылку. Открой трек в браузере и скопируй полную ссылку soundcloud.com/…', 4500);
+    } else if (!it.scApi && !it.scTried) { it.scTried = 1; scResolve(it.url).then(fill).catch(() => {}); }   // обычная ссылка играет сразу, адрес уточняем в фоне
     const scUrl = it.scApi || it.url;
     const src = `https://w.soundcloud.com/player/?url=${enc(scUrl)}&auto_play=true&visual=true&hide_related=true&show_comments=false&show_teaser=false`;
-    const after = () => { if (opts.shuffle) scW.getSounds((arr) => { if (arr && arr.length > 1) scW.skip(Math.floor(Math.random() * arr.length)); }); scW.play(); };
+    const after = () => { if (opts.index != null) { scW.skip(opts.index); return; } if (opts.shuffle) scW.getSounds((arr) => { if (arr && arr.length > 1) scW.skip(Math.floor(Math.random() * arr.length)); }); scW.play(); };
     if (!scW) {
       $('#scFrame').src = src;
       scW = SC.Widget($('#scFrame'));
@@ -342,7 +343,7 @@ function tick() {
       renderNp(); pushHistory();
     } else if (cur.svc === 'sc' && scW) {
       scW.getCurrentSound((snd) => {
-        if (snd) { np.title = snd.title; np.artist = snd.user ? snd.user.username : 'SoundCloud'; np.art = (snd.artwork_url || (snd.user && snd.user.avatar_url) || '').replace('-large', '-t500x500'); np.dur = (snd.duration || 0) / 1000; }
+        if (snd && snd.title) { np.title = snd.title; np.artist = snd.user ? snd.user.username : 'SoundCloud'; np.art = (snd.artwork_url || (snd.user && snd.user.avatar_url) || '').replace('-large', '-t500x500'); np.dur = (snd.duration || 0) / 1000; }
         renderNp(); pushHistory();
       });
     } else renderNp();
@@ -675,7 +676,7 @@ document.addEventListener('click', (e) => {
   const t = e.target;
   const q = t.closest('[data-qi]'); if (q) return queuePlay(q.dataset.qi);
   const fr = t.closest('[data-fr]'); if (fr) return friendSheet(+fr.dataset.fr);
-  const fp = t.closest('[data-frplay]'); if (fp) { const [n, i] = fp.dataset.frplay.split(':').map(Number); closeSheet(); return playItem(friendItem(n, i)); }
+  const fp = t.closest('[data-frplay]'); if (fp) { const [n, i] = fp.dataset.frplay.split(':').map(Number); closeSheet(); return openPl(friendItem(n, i)); }
   const fa = t.closest('[data-fradd]'); if (fa) { const [n, i] = fa.dataset.fradd.split(':').map(Number); const p = S.friends[n].playlists[i];
     if (S.items.some((x) => x.url === p.url)) return toast('Уже в библиотеке');
     S.items.forEach((x) => x.order++); S.items.push({ id: 'i' + Date.now(), ...p, added: Date.now(), order: 0 }); save(); renderAll(); return toast('Добавлено в библиотеку'); }
@@ -686,7 +687,94 @@ document.addEventListener('click', (e) => {
   if (a === 'mycode') myCodeSheet();
 }, true);
 
-window.__lxS = () => S; window.__lxT = { makeShareCode, readShareCode, queueSheet, myCodeSheet };
+
+/* ================= страница плейлиста: список песен ================= */
+let ytProbe = null, ytProbeReady = null, scProbe = null, plCur = null, plToken = 0;
+function getYtProbe() {
+  if (ytProbeReady) return ytProbeReady;
+  ytProbeReady = ytReady.then(() => new Promise((res) => {
+    ytProbe = new YT.Player('ytProbe', { width: 1, height: 1, playerVars: { playsinline: 1, origin: location.origin }, events: { onReady: () => res(ytProbe) } });
+  }));
+  return ytProbeReady;
+}
+async function ytTracks(url) {
+  const { list, v } = ytIds(url);
+  if (!list) return v ? [{ id: v }] : [];
+  const p = await getYtProbe();
+  return new Promise((res) => {
+    let done = false; const fin = () => { if (done) return; done = true; let ids = []; try { ids = p.getPlaylist() || []; } catch {} res(ids.map((id) => ({ id }))); };
+    const h = (e) => { if (e.data === 5 || e.data === -1) setTimeout(fin, 300); };
+    try { p.addEventListener('onStateChange', h); p.cuePlaylist({ list, listType: 'playlist', index: 0 }); } catch { return res([]); }
+    setTimeout(fin, 6000);
+  });
+}
+function scTracks(url, onUpdate) {
+  return scReady.then(() => new Promise((res) => {
+    if (!window.SC) return res([]);
+    const map = (arr) => (arr || []).map((x) => ({ t: x.title || '', a: (x.user && x.user.username) || '', img: (x.artwork_url || (x.user && x.user.avatar_url) || '').replace('-large.', '-t200x200.'), dur: (x.duration || 0) / 1000 }));
+    const grab = (first) => scProbe.getSounds((arr) => { const m = map(arr); if (first) res(m); else onUpdate(m); });
+    const go = () => { grab(true); setTimeout(() => grab(false), 1800); setTimeout(() => grab(false), 4500); };
+    const fr = $('#scProbe');
+    if (!scProbe) { fr.src = `https://w.soundcloud.com/player/?url=${enc(url)}&auto_play=false`; scProbe = SC.Widget(fr); scProbe.bind(SC.Widget.Events.READY, go); }
+    else scProbe.load(url, { auto_play: false, callback: go });
+    setTimeout(() => res([]), 9000);
+  }));
+}
+function plRow(n, t, a, img, dur, i) {
+  return `<button class="ptr" data-pti="${i}"><span class="qn">${n}</span><span class="qim">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span><span class="qx"><b>${esc(t || 'Трек ' + n)}</b><small>${esc(a || '')}</small></span>${dur ? `<span class="pdur">${fmt(dur)}</span>` : ''}</button>`;
+}
+async function openPl(it) {
+  if (!['yt', 'sc', 'sp'].includes(it.svc)) return playItem(it);
+  plCur = it; const tok = ++plToken; const s = SVC[it.svc];
+  $('#plv').style.setProperty('--c', s.c);
+  $('#plBg').style.backgroundImage = it.cover ? `url("${it.cover}")` : 'none';
+  $('#plHead').innerHTML = `${it.cover ? `<img class="plcv" src="${esc(it.cover)}" alt="">` : `<div class="plcv gen" style="background:linear-gradient(135deg,${s.acc.join(',')})">${esc((it.title || '?')[0].toUpperCase())}</div>`}
+    <h2>${esc(it.title)}</h2><div class="pls"><i class="dot" style="background:${s.c}"></i>${KIND[it.kind] || 'Плейлист'} · ${s.name}${it.author ? ' · ' + esc(it.author) : ''}</div>
+    <div class="plb"><button class="plgo" data-plact="play"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Слушать</button><button class="plsh" data-plact="shuffle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Перемешать</button></div>`;
+  $('#plList').innerHTML = `<div class="qempty"><span class="spin"></span>Загружаю песни…</div>`;
+  $('#plv').classList.add('on');
+  const put = (rows) => { if (tok !== plToken) return; $('#plList').innerHTML = rows.length ? rows.join('') : `<div class="qempty">Список песен недоступен — нажми «Слушать»</div>`; };
+  if (it.svc === 'sp') return put([]), ($('#plList').innerHTML = `<div class="qempty">Spotify не отдаёт список песен встроенному плееру. Нажми «Слушать», песни переключаются кнопками ⏮ ⏭.</div>`);
+  if (it.svc === 'yt') {
+    const tr = await ytTracks(it.url); if (tok !== plToken) return;
+    put(tr.map((x, i) => plRow(i + 1, '', '', `https://i.ytimg.com/vi/${x.id}/mqdefault.jpg`, 0, i)));
+    tr.slice(0, 60).forEach(async (x, i) => { const m = await ytTitle(x.id); const el = document.querySelector(`#plList [data-pti="${i}"]`); if (el && tok === plToken) { el.querySelector('b').textContent = m.t || 'Видео ' + (i + 1); el.querySelector('small').textContent = m.a; } });
+  }
+  if (it.svc === 'sc') {
+    const u = it.scApi || it.url;
+    const draw = (tr) => put(tr.map((x, i) => plRow(i + 1, x.t, x.a, x.img, x.dur, i)));
+    draw(await scTracks(u, draw));
+  }
+}
+function closePl() { $('#plv').classList.remove('on'); plToken++; }
+
+/* ================= свайп по мини-плееру: вправо — следующая, влево — назад ================= */
+(() => {
+  const m = $('#mini'); let x0 = 0, y0 = 0, dx = 0, on = false, swiped = false;
+  m.addEventListener('touchstart', (e) => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; on = true; swiped = false; m.style.transition = 'none'; }, { passive: true });
+  m.addEventListener('touchmove', (e) => { if (!on) return; const t = e.touches[0]; dx = t.clientX - x0; const dy = t.clientY - y0; if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 12) { on = false; m.style.transform = ''; return; } m.style.transform = `translateX(${dx * 0.6}px)`; m.style.opacity = String(1 - Math.min(Math.abs(dx) / 400, 0.4)); }, { passive: true });
+  m.addEventListener('touchend', () => {
+    if (!on) return; on = false; m.style.transition = 'transform .35s cubic-bezier(.2,.9,.3,1.2), opacity .3s';
+    if (Math.abs(dx) > 70) {
+      swiped = true; const dir = dx > 0 ? 1 : -1;
+      m.style.transform = `translateX(${dir * 120}%)`; m.style.opacity = '0';
+      control(dir > 0 ? 'next' : 'prev'); if (navigator.vibrate) navigator.vibrate(8);
+      setTimeout(() => { m.style.transition = 'none'; m.style.transform = `translateX(${-dir * 60}%)`; requestAnimationFrame(() => { m.style.transition = 'transform .4s cubic-bezier(.2,.9,.3,1.1), opacity .3s'; m.style.transform = ''; m.style.opacity = ''; }); }, 220);
+    } else { m.style.transform = ''; m.style.opacity = ''; }
+  });
+  m.addEventListener('click', (e) => { if (swiped) { swiped = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+})();
+
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  if (t.closest('[data-play]')) return;
+  const o = t.closest('[data-open]'); if (o) { e.stopImmediatePropagation(); const it = S.items.find((i) => i.id === o.dataset.open); if (it) openPl(it); return; }
+  if (t.closest('[data-plclose]')) return closePl();
+  const pa = t.closest('[data-plact]'); if (pa && plCur) { const sh = pa.dataset.plact === 'shuffle'; closePl(); return playItem(plCur, { shuffle: sh }); }
+  const pt = t.closest('[data-pti]'); if (pt && plCur) { const i = +pt.dataset.pti; closePl(); return playItem(plCur, { index: i }); }
+}, true);
+
+window.__lxS = () => S; window.__lxT = { makeShareCode, readShareCode, queueSheet, myCodeSheet, openPl };
 accent(); renderAll(); renderFriends(); go('home');
 for (const it of S.items) if (!it.cover) enrich(it);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

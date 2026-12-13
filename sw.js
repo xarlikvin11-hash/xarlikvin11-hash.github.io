@@ -1,5 +1,5 @@
 // Кэш оболочки приложения: Lyrix открывается мгновенно, даже при плохом интернете
-const V = 'lyrix-v2';
+const V = 'lyrix-v3';
 const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'logo.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png',
   'fonts/unbounded-latin-wght-normal.woff2', 'fonts/unbounded-cyrillic-wght-normal.woff2', 'fonts/manrope-latin-wght-normal.woff2', 'fonts/manrope-cyrillic-wght-normal.woff2'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
