@@ -180,7 +180,7 @@ function renderSearch() {
   $('#libHits').textContent = q ? `${hits.length}` : '';
   $('#libSearch').innerHTML = q ? (hits.length ? hits.map(rowHTML).join('') : '<div class="hint" style="margin-top:0">В библиотеке ничего нет</div>') : '<div class="hint" style="margin-top:0">Начни вводить — тут появятся совпадения из твоей библиотеки</div>';
 }
-const APP_VER = '5';
+const APP_VER = '6';
 function renderSettings() {
   const st = S.settings;
   const tg = (k) => `<button class="tg ${st[k] ? 'on' : ''}" data-tg="${k}" aria-pressed="${!!st[k]}"></button>`;
@@ -967,8 +967,12 @@ function lxPrev() {
 }
 async function lxCreate(title, firstTrack) {
   if (!me) { toast('Сначала войди в аккаунт Lyrix'); go('settings'); return null; }
-  const { data, error } = await sb.from('playlists').insert({ title: title.slice(0, 120), owner: me.id }).select('id,title,cover,owner,is_public,invite_code,created_at').single();
+  const id = (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+  const ins = await sb.from('playlists').insert({ id, title: title.slice(0, 120), owner: me.id });
+  if (ins.error) { toast(ruErr(ins.error)); return null; }
+  const { data, error } = await sb.from('playlists').select('id,title,cover,owner,is_public,invite_code,created_at').eq('id', id).single();
   if (error) { toast(ruErr(error)); return null; }
+  LX.mine.unshift({ ...data, count: 0, mine: true, role: 'owner' });
   if (firstTrack) await lxAdd(data.id, firstTrack, true);
   await loadLx(); return data;
 }
