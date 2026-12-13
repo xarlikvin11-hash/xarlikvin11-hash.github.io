@@ -100,6 +100,33 @@ body.noanim *,body.noanim *::before,body.noanim *::after{animation:none!importan
 .empty{padding:36px 18px;text-align:center;color:var(--mute);border:1.5px dashed var(--line);border-radius:20px;grid-column:1/-1;font-size:14px}
 .empty b{display:block;color:var(--ink);font:600 16px Unbounded;margin-bottom:6px}
 </style>
+<style>
+/* друзья + очередь */
+.frbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 16px}
+.frb{height:50px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:14.5px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+.frb.prim{background:linear-gradient(120deg,var(--acc),var(--acc2));box-shadow:none;color:#fff}
+.frb:active{transform:scale(.96)}
+.frc{width:100%;display:flex;align-items:center;gap:12px;padding:12px;margin-bottom:10px;border-radius:18px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);text-align:left;color:var(--ink)}
+.frc:active{transform:scale(.98)}
+.fav{width:52px;height:52px;border-radius:50%;flex:none;overflow:hidden;display:grid;place-items:center;font:700 20px Unbounded;background:linear-gradient(135deg,var(--acc),var(--acc2))}
+.fav img{width:100%;height:100%;object-fit:cover}
+.fx{flex:1;min-width:0}.fx b{display:block;font-size:16px}.fx small{color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.frc svg{color:var(--mute);flex:none}
+.frp{flex:1;min-width:0;display:flex;align-items:center;gap:12px;color:var(--ink);text-align:left}
+.shh{margin-bottom:10px}.shh h3{font:700 19px Unbounded;margin:0}.shh small{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px;margin-top:4px}
+.qlist{max-height:58vh;overflow-y:auto;overflow-x:hidden;margin:0 -6px;padding:0 6px}
+.qrow{width:100%;display:flex;align-items:center;gap:11px;padding:7px 4px;border-radius:12px;text-align:left;color:var(--ink)}
+.qrow:active{background:var(--panel)}
+.qn{width:20px;text-align:center;font-weight:800;font-size:12px;color:var(--mute);flex:none}
+.qim{width:46px;height:46px;border-radius:10px;overflow:hidden;flex:none;background:linear-gradient(135deg,var(--acc),var(--acc2))}
+.qim img{width:100%;height:100%;object-fit:cover}
+.qx{min-width:0;flex:1}.qx b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qx small{color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.qempty{padding:26px 8px;text-align:center;color:var(--mute);font-size:14px;line-height:1.5}
+.ta{width:100%;margin:6px 0 10px;padding:12px 14px;border-radius:14px;border:0;outline:0;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:500 13px/1.4 ui-monospace,monospace;resize:none}
+.inp{width:46%;height:40px;padding:0 12px;border-radius:12px;border:0;outline:0;background:rgba(255,255,255,.08);color:var(--ink);font-size:15px}
+.sbtn.wide{width:100%;height:48px;margin-top:8px;font-size:15px}
+.sbtn.prim{background:linear-gradient(120deg,var(--acc),var(--acc2));color:#fff}
+</style>
 <div class="screens">
   <section class="scr on" id="home">
     <div class="hdr" style="--i:0"><img src="logo.png" alt=""><div style="flex:1"><h1><span id="greet">Привет</span></h1><div class="sub" id="today"></div></div><button class="rbtn" data-go="settings" aria-label="Настройки"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M4.9 19.1 7 17m10-10 2.1-2.1"/></svg></button></div>
@@ -163,6 +190,11 @@ body.noanim *,body.noanim *::before,body.noanim *::after{animation:none!importan
     <div id="libList"></div>
   </section>
 
+  <section class="scr" id="friends">
+    <div class="hdr" style="--i:0"><div style="flex:1"><h1>Друзья</h1><div class="sub" id="frSub"></div></div></div>
+    <div class="frbtns" style="--i:1"><button class="frb prim" data-act="addfriend"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Добавить друга</button><button class="frb" data-act="mycode"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>Мой код</button></div>
+    <div id="frList" style="--i:2"></div>
+  </section>
   <section class="scr" id="settings">
     <div class="hdr"><div style="flex:1"><h1>Настройки</h1></div></div>
     <div id="sets"></div>
@@ -181,7 +213,7 @@ body.noanim *,body.noanim *::before,body.noanim *::after{animation:none!importan
 .mini button:active{transform:scale(.88)}
 .mini .prog{position:absolute;left:16px;right:16px;bottom:0;height:2px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}
 .mini .prog i{display:block;height:100%;width:0;background:var(--acc)}
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(4,1fr);padding:8px 8px calc(var(--sb) + 6px);background:linear-gradient(180deg,rgba(7,6,11,0),rgba(7,6,11,.92) 30%);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);padding:8px 8px calc(var(--sb) + 6px);background:linear-gradient(180deg,rgba(7,6,11,0),rgba(7,6,11,.92) 30%);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;color:var(--mute);font-size:11px;font-weight:700;transition:color .2s}
 .nav button.on{color:#fff}
 .nav button.on svg{color:var(--acc);animation:pop .4s var(--spring)}
@@ -197,6 +229,7 @@ body.noanim *,body.noanim *::before,body.noanim *::after{animation:none!importan
   <button data-go="home" class="on"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Главная</button>
   <button data-go="search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Поиск</button>
   <button data-go="lib"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h12M4 12h12M4 18h7"/><path d="M18 14v6m-3-3h6"/></svg>Библиотека</button>
+  <button data-go="friends"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2a5 5 0 0 1 5.5 4.8"/></svg>Друзья</button>
   <button data-go="settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Ещё</button>
 </nav>
 
@@ -270,7 +303,7 @@ body.noanim *,body.noanim *::before,body.noanim *::after{animation:none!importan
 </style>
 <div class="player" id="player">
   <div class="bg" id="pBg"></div>
-  <div class="ptop"><button data-act="closeplayer" aria-label="Свернуть"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="src" id="pSrc"></div><button data-act="curmenu" aria-label="Ещё"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
+  <div class="ptop"><button data-act="closeplayer" aria-label="Свернуть"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="src" id="pSrc"></div><button data-act="queue" aria-label="Дальше играет"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M3 6h18M3 12h11M3 18h11"/><path d="M17 14.5v7l5-3.5z" fill="currentColor"/></svg></button><button data-act="curmenu" aria-label="Ещё"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
   <div class="stage" id="stage"><div id="ytBox"></div><iframe id="scFrame" allow="autoplay; encrypted-media" title="SoundCloud"></iframe><div id="spBox"></div></div>
   <div class="ptitle"><div class="t" id="pT">—</div><div class="a" id="pA"></div></div>
   <div id="pTimeline"><div class="pbar"><i id="pProg"></i></div><div class="ptime"><span id="pCur">0:00</span><span id="pDur">0:00</span></div></div>

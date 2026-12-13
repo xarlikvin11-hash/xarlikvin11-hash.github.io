@@ -58,6 +58,7 @@ function parse(raw) {
     if (v) return { svc: 'yt', url: `https://music.youtube.com/watch?v=${v}${list ? '&list=' + list : ''}`, kind: list ? 'playlist' : 'track' };
     return null;
   }
+  if (host === 'on.soundcloud.com' && p.length > 1) return { svc: 'sc', url: `https://on.soundcloud.com${p}`, kind: 'track', short: true };
   if (/(^|\.)soundcloud\.com$/.test(host) && p.length > 1) {
     const kind = /\/sets\//.test(p) ? 'playlist' : p.split('/').filter(Boolean).length > 1 ? 'track' : 'artist';
     return { svc: 'sc', url: `https://${u.hostname.replace(/^m\./, '')}${p}`, kind };
@@ -68,7 +69,30 @@ function parse(raw) {
   if (host === 'music.apple.com' && p.length > 1) return { svc: 'am', url: u.href, kind: /playlist/.test(p) ? 'playlist' : /album/.test(p) ? 'album' : 'link' };
   return null;
 }
+/* SoundCloud: любую ссылку (в т.ч. on.soundcloud.com) превращаем в канонический адрес для плеера */
+function scJsonp(url) {
+  return new Promise((res, rej) => {
+    const cb = '__lxsc' + Date.now() + Math.floor(Math.random() * 1e4), s = document.createElement('script');
+    const done = () => { clearTimeout(to); try { delete window[cb]; } catch {} s.remove(); };
+    const to = setTimeout(() => { done(); rej(new Error('timeout')); }, 9000);
+    window[cb] = (j) => { done(); res(j); };
+    s.onerror = () => { done(); rej(new Error('net')); };
+    s.src = 'https://soundcloud.com/oembed?format=js&callback=' + cb + '&url=' + enc(url);
+    document.head.appendChild(s);
+  });
+}
+async function scResolve(url) {
+  let j = null;
+  try { const r = await fetch('https://soundcloud.com/oembed?format=json&url=' + enc(url)); if (r.ok) j = await r.json(); } catch {}
+  if (!j) { try { j = await scJsonp(url); } catch {} }
+  if (!j) return null;
+  const m = (j.html || '').match(/[?&]url=([^&"']+)/);
+  const api = m ? decodeURIComponent(m[1]) : null;
+  const kind = /\/playlists\//.test(api || '') ? 'playlist' : /\/users\//.test(api || '') ? 'artist' : 'track';
+  return { api, kind, title: j.title || '', author: j.author_name || '', cover: j.thumbnail_url || '' };
+}
 async function meta(svc, url) {
+  if (svc === 'sc') { const r = await scResolve(url); return r ? { title: r.title, author: r.author, cover: r.cover, scApi: r.api, kind: r.kind } : null; }
   const ep = { sp: 'https://open.spotify.com/oembed?url=', yt: 'https://www.youtube.com/oembed?format=json&url=', sc: 'https://soundcloud.com/oembed?format=json&url=' }[svc];
   if (!ep) return null;
   let u = url;
@@ -77,7 +101,7 @@ async function meta(svc, url) {
 }
 async function enrich(it) {
   const m = await meta(it.svc, it.url); if (!m) return;
-  if (m.cover) it.cover = m.cover; if (!it.custom && m.title) it.title = m.title; if (m.author) it.author = m.author;
+  if (m.cover) it.cover = m.cover; if (!it.custom && m.title) it.title = m.title; if (m.author) it.author = m.author; if (m.scApi) { it.scApi = m.scApi; if (m.kind) it.kind = m.kind; }
   save(); renderAll();
 }
 
@@ -238,13 +262,20 @@ async function playItem(it, opts = {}) {
   } else if (it.svc === 'sc') {
     await scReady;
     if (!window.SC) return toast('Нет связи с SoundCloud — проверь интернет');
-    const src = `https://w.soundcloud.com/player/?url=${enc(it.url)}&auto_play=true&visual=true&hide_related=true&show_comments=false&show_teaser=false`;
+    if (!it.scApi) {
+      const r = await scResolve(it.url);
+      if (r && r.api) { it.scApi = r.api; if (r.title && !it.custom && /^(Трек|Плейлист|Ссылка)$/.test(it.title)) it.title = r.title; if (r.cover && !it.cover) it.cover = r.cover; save(); renderNp(); }
+      else if (/on\.soundcloud\.com/.test(it.url)) return toast('SoundCloud не открыл короткую ссылку. Открой трек в браузере и скопируй полную ссылку soundcloud.com/…', 4500);
+    }
+    const scUrl = it.scApi || it.url;
+    const src = `https://w.soundcloud.com/player/?url=${enc(scUrl)}&auto_play=true&visual=true&hide_related=true&show_comments=false&show_teaser=false`;
     const after = () => { if (opts.shuffle) scW.getSounds((arr) => { if (arr && arr.length > 1) scW.skip(Math.floor(Math.random() * arr.length)); }); scW.play(); };
     if (!scW) {
       $('#scFrame').src = src;
       scW = SC.Widget($('#scFrame'));
       const E = SC.Widget.Events;
       scW.bind(E.READY, after);
+      scW.bind(E.ERROR, () => toast('SoundCloud не может проиграть эту ссылку', 3500));
       scW.bind(E.PLAY, () => { np.playing = true; tick(); });
       scW.bind(E.PAUSE, () => { np.playing = false; tick(); });
       scW.bind(E.PLAY_PROGRESS, (e) => { np.pos = e.currentPosition / 1000; });
@@ -252,7 +283,7 @@ async function playItem(it, opts = {}) {
         if (mode.repeat === 'one') { scW.seekTo(0); scW.play(); return; }
         if (mode.shuffle) scW.getSounds((arr) => { if (arr && arr.length > 1) scW.skip(Math.floor(Math.random() * arr.length)); });
       });
-    } else scW.load(it.url, { auto_play: true, visual: true, hide_related: true, show_comments: false, callback: after });
+    } else scW.load(scUrl, { auto_play: true, visual: true, hide_related: true, show_comments: false, callback: after });
   } else if (it.svc === 'sp') {
     await spReadyP;
     const uri = spUri(it.url);
@@ -444,7 +475,8 @@ function addSheet(prefill = '') {
     if (S.items.some((i) => i.url === parsed.url)) { closeSheet(); return toast('Уже в библиотеке'); }
     const name = $('#aName').value.trim(), m = parsed.meta;
     S.items.forEach((i) => i.order++);
-    const it = { id: 'i' + Date.now(), svc: parsed.svc, url: parsed.url, kind: parsed.kind, title: name || m?.title || KIND[parsed.kind] || 'Плейлист', custom: !!name, author: m?.author || '', cover: m?.cover || '', added: Date.now(), order: 0 };
+    const it = { id: 'i' + Date.now(), svc: parsed.svc, url: parsed.url, kind: parsed.kind, title: name || m?.title || KIND[parsed.kind] || 'Плейлист', custom: !!name, author: m?.author || '', cover: m?.cover || '', scApi: m?.scApi || '', added: Date.now(), order: 0 };
+    if (m?.kind && parsed.svc === 'sc') it.kind = m.kind;
     S.items.push(it); save(); renderAll(); closeSheet(); toast('Добавлено');
     if (!m) enrich(it);
   };
@@ -537,7 +569,125 @@ if (addParam && parse(addParam)) setTimeout(() => addSheet(addParam), 600);
 let tt;
 function toast(m, ms = 2200) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); }
 
-accent(); renderAll(); go('home');
+
+/* ================= «Дальше играет» ================= */
+const ytTitleCache = {};
+async function ytTitle(id) {
+  if (ytTitleCache[id]) return ytTitleCache[id];
+  try { const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + enc('https://www.youtube.com/watch?v=' + id)); if (r.ok) { const j = await r.json(); return (ytTitleCache[id] = { t: j.title || '', a: j.author_name || '' }); } } catch {}
+  return (ytTitleCache[id] = { t: '', a: '' });
+}
+function qRow(n, t, a, img, key) {
+  return `<button class="qrow" data-qi="${key}"><span class="qn">${n}</span><span class="qim">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span><span class="qx"><b>${esc(t || '…')}</b><small>${esc(a || '')}</small></span></button>`;
+}
+function queueSheet() {
+  if (!cur) return toast('Сейчас ничего не играет');
+  const k = cur.svc, head = `<div class="shh"><h3>Дальше играет</h3><small><i class="dot" style="background:${SVC[k].c}"></i>${SVC[k].name}</small></div>`;
+  if (k === 'yt') {
+    let ids = [], idx = 0; try { ids = ytP.getPlaylist() || []; idx = ytP.getPlaylistIndex() || 0; } catch {}
+    const next = ids.slice(idx + 1, idx + 31);
+    if (!next.length) return sheet(head + `<div class="qempty">После этого трека ничего не запланировано</div>`);
+    sheet(head + `<div class="qlist">${next.map((id, n) => qRow(n + 1, '', '', `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, 'yt:' + (idx + 1 + n))).join('')}</div>`);
+    next.forEach(async (id, n) => { const m = await ytTitle(id); const el = document.querySelector(`[data-qi="yt:${idx + 1 + n}"]`); if (el) { el.querySelector('b').textContent = m.t || 'Видео'; el.querySelector('small').textContent = m.a; } });
+  } else if (k === 'sc' && scW) {
+    sheet(head + `<div class="qempty">Загружаю…</div>`);
+    scW.getSounds((arr) => scW.getCurrentSoundIndex((ci) => {
+      const next = (arr || []).map((x, i) => [x, i]).slice((ci || 0) + 1, (ci || 0) + 41);
+      if (!next.length) return sheet(head + `<div class="qempty">После этого трека ничего не запланировано</div>`);
+      sheet(head + `<div class="qlist">${next.map(([x, i], n) => qRow(n + 1, x.title, x.user && x.user.username, (x.artwork_url || (x.user && x.user.avatar_url) || '').replace('-large.', '-t200x200.'), 'sc:' + i)).join('')}</div>`);
+    }));
+  } else sheet(head + `<div class="qempty">${SVC[k].name} не показывает свою очередь встроенному плееру. Переключай треки кнопками ⏮ ⏭.</div>`);
+}
+function queuePlay(key) {
+  const [k, i] = key.split(':');
+  try { if (k === 'yt') ytP.playVideoAt(+i); if (k === 'sc') scW.skip(+i); } catch {}
+  closeSheet();
+}
+
+/* ================= друзья (код LYRIX1: совместим с ПК) ================= */
+S.friends = S.friends || [];
+const b64u = (u8) => { let s = ''; u8.forEach((b) => (s += String.fromCharCode(b))); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+async function makeShareCode() {
+  const data = { v: 1, app: 'lyrix', name: S.settings.myName || 'Друг', playlists: sorted().map((i) => ({ svc: i.svc, url: i.url, kind: i.kind, title: i.title, author: i.author || '', cover: i.cover || '' })) };
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  if (window.CompressionStream) { const comp = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); return 'LYRIX1:' + b64u(comp); }
+  return JSON.stringify(data);
+}
+async function readShareCode(text) {
+  const t = (text || '').trim(); if (!t) return null;
+  try {
+    let d; const m = t.match(/LYRIX1:([A-Za-z0-9_-]+)/);
+    if (m) d = JSON.parse(await new Response(new Blob([unb64u(m[1])]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+    else d = JSON.parse(t);
+    const list = d.playlists || d.items || []; if (!Array.isArray(list)) return null;
+    const pls = list.map((p) => { const pr = p.url && parse(p.url); const svc = SVC[p.svc] ? p.svc : pr && pr.svc; if (!svc || !p.url) return null; return { svc, url: p.url, kind: p.kind || (pr && pr.kind) || 'playlist', title: p.title || 'Плейлист', author: p.author || '', cover: p.cover || '' }; }).filter(Boolean);
+    return { name: d.name || (d.profile && d.profile.name) || 'Друг', avatar: d.avatar || '', playlists: pls };
+  } catch { return null; }
+}
+function renderFriends() {
+  const box = $('#frList'); if (!box) return;
+  $('#frSub').textContent = S.friends.length ? `${S.friends.length} ${S.friends.length === 1 ? 'друг' : S.friends.length < 5 ? 'друга' : 'друзей'}` : 'Обменивайтесь плейлистами по коду';
+  if (!S.friends.length) { box.innerHTML = `<div class="empty"><b>Пока пусто</b>Попроси друга открыть Lyrix (на ПК или iPhone) → Друзья → «Мой код» и прислать его тебе. Потом нажми «Добавить друга».</div>`; return; }
+  box.innerHTML = S.friends.map((f, n) => `<button class="frc" data-fr="${n}" style="--i:${n}">
+    <span class="fav">${f.avatar ? `<img src="${esc(f.avatar)}" alt="">` : esc((f.name || '?')[0].toUpperCase())}</span>
+    <span class="fx"><b>${esc(f.name)}</b><small>${f.playlists.length} плейлистов · ${[...new Set(f.playlists.map((p) => SVC[p.svc] && SVC[p.svc].name))].filter(Boolean).slice(0, 3).join(', ')}</small></span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button>`).join('');
+}
+function friendSheet(n) {
+  const f = S.friends[n]; if (!f) return;
+  sheet(`<div class="shh"><h3>${esc(f.name)}</h3><small>${f.playlists.length} плейлистов</small></div><div class="qlist">${f.playlists.map((p, i) => {
+    const s = SVC[p.svc];
+    return `<div class="lrow"><button class="frp" data-frplay="${n}:${i}">${p.cover ? `<img src="${esc(p.cover)}" alt="" loading="lazy">` : `<div class="ph"><div class="gen" style="background:linear-gradient(135deg,${s.acc.join(',')});font-size:20px">${esc((p.title || '?')[0].toUpperCase())}</div></div>`}
+      <span style="min-width:0;flex:1;text-align:left"><span class="t" style="display:block">${esc(p.title)}</span><span class="s"><i class="dot" style="background:${s.c}"></i>${KIND[p.kind] || 'Плейлист'} · ${s.name}</span></span></button>
+      <button class="more" data-fradd="${n}:${i}" aria-label="В библиотеку"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>`;
+  }).join('')}</div><button class="sbtn red wide" data-frdel="${n}">Удалить друга</button>`);
+}
+function addFriendSheet() {
+  sheet(`<div class="shh"><h3>Добавить друга</h3><small>Вставь код, который прислал друг</small></div>
+    <textarea id="frCode" class="ta" placeholder="LYRIX1:…" rows="5"></textarea>
+    <button class="sbtn wide" id="frPaste">Вставить из буфера</button><button class="sbtn wide prim" id="frOk">Добавить</button>`);
+  $('#frPaste').onclick = async () => { try { $('#frCode').value = await navigator.clipboard.readText(); } catch { toast('Вставь вручную: долгий тап → Вставить'); } };
+  $('#frOk').onclick = async () => {
+    const d = await readShareCode($('#frCode').value);
+    if (!d || !d.playlists.length) return toast('Код не подошёл — скопируй его целиком');
+    const ex = S.friends.findIndex((f) => f.name === d.name);
+    if (ex >= 0) S.friends[ex] = d; else S.friends.push(d);
+    save(); renderFriends(); closeSheet(); toast(`${d.name}: ${d.playlists.length} плейлистов`);
+  };
+}
+async function myCodeSheet() {
+  if (!S.items.length) return toast('Сначала добавь плейлисты в библиотеку');
+  const code = await makeShareCode();
+  sheet(`<div class="shh"><h3>Мой код</h3><small>${S.items.length} плейлистов · отправь другу</small></div>
+    <div class="opt" style="border:0"><div class="l"><b>Как тебя зовут</b><small>Друг увидит это имя</small></div><input id="myName" class="inp" value="${esc(S.settings.myName || '')}" placeholder="Имя"></div>
+    <textarea class="ta" rows="4" readonly id="myCode">${esc(code)}</textarea>
+    <button class="sbtn wide prim" id="myShare">${navigator.share ? 'Поделиться' : 'Скопировать'}</button>`);
+  $('#myName').onchange = async () => { S.settings.myName = $('#myName').value.trim(); save(); $('#myCode').value = await makeShareCode(); };
+  $('#myShare').onclick = async () => {
+    const c = $('#myCode').value;
+    if (navigator.share) { try { await navigator.share({ text: c }); return; } catch {} }
+    try { await navigator.clipboard.writeText(c); toast('Код скопирован'); } catch { $('#myCode').select(); toast('Выдели и скопируй код'); }
+  };
+}
+function friendItem(n, i) { const p = S.friends[n].playlists[i]; return { id: 'f' + n + '_' + i, ...p, temp: true, order: 0 }; }
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  const q = t.closest('[data-qi]'); if (q) return queuePlay(q.dataset.qi);
+  const fr = t.closest('[data-fr]'); if (fr) return friendSheet(+fr.dataset.fr);
+  const fp = t.closest('[data-frplay]'); if (fp) { const [n, i] = fp.dataset.frplay.split(':').map(Number); closeSheet(); return playItem(friendItem(n, i)); }
+  const fa = t.closest('[data-fradd]'); if (fa) { const [n, i] = fa.dataset.fradd.split(':').map(Number); const p = S.friends[n].playlists[i];
+    if (S.items.some((x) => x.url === p.url)) return toast('Уже в библиотеке');
+    S.items.forEach((x) => x.order++); S.items.push({ id: 'i' + Date.now(), ...p, added: Date.now(), order: 0 }); save(); renderAll(); return toast('Добавлено в библиотеку'); }
+  const fd = t.closest('[data-frdel]'); if (fd) { S.friends.splice(+fd.dataset.frdel, 1); save(); renderFriends(); closeSheet(); return toast('Друг удалён'); }
+  const a = t.closest('[data-act]')?.dataset.act;
+  if (a === 'queue') queueSheet();
+  if (a === 'addfriend') addFriendSheet();
+  if (a === 'mycode') myCodeSheet();
+}, true);
+
+window.__lxS = () => S; window.__lxT = { makeShareCode, readShareCode, queueSheet, myCodeSheet };
+accent(); renderAll(); renderFriends(); go('home');
 for (const it of S.items) if (!it.cover) enrich(it);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
