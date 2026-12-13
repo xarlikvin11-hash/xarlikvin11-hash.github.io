@@ -47,7 +47,7 @@ body.noanim *,body.noanim *::before,body.noanim *::after{animation:none!importan
 .scr.on{opacity:1;visibility:visible;transform:none}
 .scr.enter>*{animation:rise .5s var(--ease) both;animation-delay:calc(var(--i,0) * 50ms)}
 .hdr{display:flex;align-items:center;gap:12px;margin-bottom:18px}
-.hdr img{width:38px;height:38px;border-radius:12px}
+.hdr img{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
 .hdr h1{font:800 26px/1.05 Unbounded,sans-serif;flex:1}
 .hdr h1 span{background:linear-gradient(100deg,#fff 10%,#d9b8ff 55%,#ff9ccc);-webkit-background-clip:text;background-clip:text;color:transparent}
 .hdr .sub{color:var(--mute);font-size:13px;margin-top:4px}
@@ -419,6 +419,6 @@ img{-webkit-user-drag:none}
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast"></div>
 
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

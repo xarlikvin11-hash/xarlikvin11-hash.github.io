@@ -177,7 +177,7 @@ function renderSearch() {
   $('#libHits').textContent = q ? `${hits.length}` : '';
   $('#libSearch').innerHTML = q ? (hits.length ? hits.map(rowHTML).join('') : '<div class="hint" style="margin-top:0">В библиотеке ничего нет</div>') : '<div class="hint" style="margin-top:0">Начни вводить — тут появятся совпадения из твоей библиотеки</div>';
 }
-const APP_VER = '7';
+const APP_VER = '8';
 function renderSettings() {
   const st = S.settings;
   const tg = (k) => `<button class="tg ${st[k] ? 'on' : ''}" data-tg="${k}" aria-pressed="${!!st[k]}"></button>`;
