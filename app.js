@@ -128,7 +128,7 @@ function cardHTML(i, n = 0) {
   return `<div class="card" data-open="${esc(i.id)}" data-item="${esc(i.id)}" style="--c:${s.c};--i:${n}">
     <div class="art">${i.cover ? `<img src="${esc(i.cover)}" alt="" loading="lazy">` : `<div class="gen" style="background:linear-gradient(135deg,${s.acc.join(',')})">${esc((i.title || '?')[0].toUpperCase())}</div>`}
       <span class="badge"><i class="dot" style="background:${s.c}"></i>${s.name}</span>
-      <span class="pl" data-play="${esc(i.id)}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span></div>
+      <span class="pl"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span></div>
     <h3>${esc(i.title)}</h3><p>${esc(KIND[i.kind] || 'Плейлист')}${i.author ? ' · ' + esc(i.author) : ''}</p></div>`;
 }
 function rowHTML(i) {
@@ -180,6 +180,7 @@ function renderSearch() {
   $('#libHits').textContent = q ? `${hits.length}` : '';
   $('#libSearch').innerHTML = q ? (hits.length ? hits.map(rowHTML).join('') : '<div class="hint" style="margin-top:0">В библиотеке ничего нет</div>') : '<div class="hint" style="margin-top:0">Начни вводить — тут появятся совпадения из твоей библиотеки</div>';
 }
+const APP_VER = '4';
 function renderSettings() {
   const st = S.settings;
   const tg = (k) => `<button class="tg ${st[k] ? 'on' : ''}" data-tg="${k}" aria-pressed="${!!st[k]}"></button>`;
@@ -194,6 +195,7 @@ function renderSettings() {
       ${opt('История', `${S.history.length} треков`, '<button class="sbtn red" data-act="clearhist">Очистить</button>')}</div>` +
     `<div class="sgrp"><h3>Как это работает</h3><div class="hint" style="margin:0 0 14px">YouTube Music и SoundCloud играют прямо в Lyrix. Spotify показывает свой плеер: без входа там 30-секундные отрывки, полные треки — по кнопке «Открыть в Spotify». Яндекс, VK, Deezer и Apple Music открываются в своих приложениях. Если заблокировать экран, Safari может поставить YouTube на паузу — это ограничение iPhone.</div></div>`;
   $('#impFile') && ($('#impFile').onchange = importFile);
+  $('#sets').insertAdjacentHTML('beforeend', `<div style="text-align:center;color:var(--mute);font-size:12px;padding:10px 0 4px">Lyrix для iPhone · версия ${APP_VER}</div>`);
 }
 
 /* ================= плеер ================= */
