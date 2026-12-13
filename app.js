@@ -114,6 +114,8 @@ function go(s) {
   if (s === 'search') setTimeout(() => $('#q').focus(), 350);
 }
 function accent() {
+  document.documentElement.classList.toggle('mono', !!S.settings.mono);
+  try { document.querySelector('meta[name=theme-color]').content = S.settings.mono ? '#000000' : '#07060b'; } catch {}
   const a = S.settings.svcColor && cur ? SVC[cur.svc].acc : ACCENTS[S.settings.accent] || ACCENTS.violet;
   document.documentElement.style.setProperty('--acc', a[0]); document.documentElement.style.setProperty('--acc2', a[1]);
   document.body.classList.toggle('noanim', !S.settings.anim);
@@ -177,7 +179,7 @@ function renderSearch() {
   $('#libHits').textContent = q ? `${hits.length}` : '';
   $('#libSearch').innerHTML = q ? (hits.length ? hits.map(rowHTML).join('') : '<div class="hint" style="margin-top:0">В библиотеке ничего нет</div>') : '<div class="hint" style="margin-top:0">Начни вводить — тут появятся совпадения из твоей библиотеки</div>';
 }
-const APP_VER = '9';
+const APP_VER = '10';
 function renderSettings() {
   const st = S.settings;
   const tg = (k) => `<button class="tg ${st[k] ? 'on' : ''}" data-tg="${k}" aria-pressed="${!!st[k]}"></button>`;
@@ -186,7 +188,7 @@ function renderSettings() {
   $('#sets').innerHTML = (standalone ? '' : `<div class="sgrp"><h3>Установить на iPhone</h3><ol class="steps"><li>Открой эту страницу в Safari</li><li>Нажми «Поделиться» (квадрат со стрелкой) внизу</li><li>Выбери «На экран „Домой“» → «Добавить»</li><li>Запускай Lyrix с иконки — он откроется на весь экран, как приложение</li></ol></div>`) +
     `<div class="sgrp"><h3>Площадки</h3>${opt('Мои площадки', S.services.map((k) => SVC[k].name).join(', '), '<button class="sbtn" data-act="svc">Изменить</button>')}</div>` +
     `<div class="sgrp"><h3>Внешний вид</h3>${opt('Акцентный цвет', '', `<div class="sw">${Object.entries(ACCENTS).map(([k, [a, b]]) => `<button data-accent="${k}" class="${st.accent === k ? 'on' : ''}" style="background:linear-gradient(135deg,${a},${b})" aria-label="${k}"></button>`).join('')}</div>`)}
-      ${opt('Цвет под площадку', 'Плеер подкрашивается в цвет сервиса', tg('svcColor'))}${opt('Анимации', '', tg('anim'))}</div>` +
+      ${opt('Чёрно-белая тема', 'Всё без цвета: интерфейс, обложки и плееры', tg('mono'))}${opt('Цвет под площадку', 'Плеер подкрашивается в цвет сервиса', tg('svcColor'))}${opt('Анимации', '', tg('anim'))}</div>` +
     `<div class="sgrp"><h3>Библиотека</h3>${opt('Перенести с компьютера', 'В Lyrix на ПК: Настройки → Библиотека → Экспорт. Скинь файл на телефон и выбери его тут', '<label class="sbtn" style="display:grid;place-items:center">Импорт<input type="file" id="impFile" accept=".json,application/json" hidden></label>')}
       ${opt('Резервная копия', 'Сохранить библиотеку в файл', '<button class="sbtn" data-act="export">Экспорт</button>')}
       ${opt('История', `${S.history.length} треков`, '<button class="sbtn red" data-act="clearhist">Очистить</button>')}</div>` +
