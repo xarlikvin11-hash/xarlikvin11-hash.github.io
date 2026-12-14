@@ -13,8 +13,8 @@ const ICON = {
 };
 const enc = encodeURIComponent;
 const SVC = {
-  yt: { name: 'YouTube Music', c: '#ff3355', acc: ['#ff3355', '#ff8a3d'], play: 'yt', desc: 'Играет прямо в Lyrix', search: (q) => `https://music.youtube.com/search?q=${enc(q)}` },
-  sc: { name: 'SoundCloud', c: '#ff7a1a', acc: ['#ff7a1a', '#ff3d6e'], play: 'sc', desc: 'Играет прямо в Lyrix', search: (q) => `https://soundcloud.com/search/sounds?q=${enc(q)}` },
+  yt: { name: 'YouTube Music', c: '#ff3355', acc: ['#ff3355', '#ff8a3d'], play: 'yt', desc: 'Играет прямо в Lyrqon', search: (q) => `https://music.youtube.com/search?q=${enc(q)}` },
+  sc: { name: 'SoundCloud', c: '#ff7a1a', acc: ['#ff7a1a', '#ff3d6e'], play: 'sc', desc: 'Играет прямо в Lyrqon', search: (q) => `https://soundcloud.com/search/sounds?q=${enc(q)}` },
   sp: { name: 'Spotify', c: '#1ed760', acc: ['#1ed760', '#0fa3b1'], play: 'sp', desc: 'Плеер Spotify внутри, полные треки — в приложении', search: (q) => `https://open.spotify.com/search/${enc(q)}` },
   dz: { name: 'Deezer', c: '#a238ff', acc: ['#a238ff', '#ff4fa3'], play: 'ext', desc: 'Откроется в приложении Deezer', search: (q) => `https://www.deezer.com/search/${enc(q)}` },
   am: { name: 'Apple Music', c: '#fa2d48', acc: ['#fa2d48', '#ff7eb3'], play: 'ext', desc: 'Откроется в Apple Music', search: (q) => `https://music.apple.com/search?term=${enc(q)}` }
@@ -173,29 +173,29 @@ function renderSearch() {
   const m = qMode();
   $('#qChips').innerHTML = S.services.map((k) => `<button class="chip ${k === m ? 'on' : ''}" data-qs="${k}">${icon(k)}${SVC[k].name}</button>`).join('');
   $('#q').placeholder = `Искать в ${SVC[m].name}`;
-  $('#qHint').textContent = `Результаты откроются в ${SVC[m].name}${SVC[m].play === 'ext' ? '' : ' — понравившийся плейлист можно скопировать и добавить в Lyrix'}.`;
+  $('#qHint').textContent = `Результаты откроются в ${SVC[m].name}${SVC[m].play === 'ext' ? '' : ' — понравившийся плейлист можно скопировать и добавить в Lyrqon'}.`;
   const q = $('#q').value.trim().toLowerCase();
   const hits = q ? sorted().filter((i) => (i.title + ' ' + (i.author || '')).toLowerCase().includes(q)) : [];
   $('#libHits').textContent = q ? `${hits.length}` : '';
   $('#libSearch').innerHTML = q ? (hits.length ? hits.map(rowHTML).join('') : '<div class="hint" style="margin-top:0">В библиотеке ничего нет</div>') : '<div class="hint" style="margin-top:0">Начни вводить — тут появятся совпадения из твоей библиотеки</div>';
 }
-const APP_VER = '10';
+const APP_VER = '11';
 function renderSettings() {
   const st = S.settings;
   const tg = (k) => `<button class="tg ${st[k] ? 'on' : ''}" data-tg="${k}" aria-pressed="${!!st[k]}"></button>`;
   const opt = (b, s, c) => `<div class="opt"><div class="l"><b>${b}</b>${s ? `<small>${s}</small>` : ''}</div>${c}</div>`;
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  $('#sets').innerHTML = (standalone ? '' : `<div class="sgrp"><h3>Установить на iPhone</h3><ol class="steps"><li>Открой эту страницу в Safari</li><li>Нажми «Поделиться» (квадрат со стрелкой) внизу</li><li>Выбери «На экран „Домой“» → «Добавить»</li><li>Запускай Lyrix с иконки — он откроется на весь экран, как приложение</li></ol></div>`) +
+  $('#sets').innerHTML = (standalone ? '' : `<div class="sgrp"><h3>Установить на iPhone</h3><ol class="steps"><li>Открой эту страницу в Safari</li><li>Нажми «Поделиться» (квадрат со стрелкой) внизу</li><li>Выбери «На экран „Домой“» → «Добавить»</li><li>Запускай Lyrqon с иконки — он откроется на весь экран, как приложение</li></ol></div>`) +
     `<div class="sgrp"><h3>Площадки</h3>${opt('Мои площадки', S.services.map((k) => SVC[k].name).join(', '), '<button class="sbtn" data-act="svc">Изменить</button>')}</div>` +
     `<div class="sgrp"><h3>Внешний вид</h3>${opt('Акцентный цвет', '', `<div class="sw">${Object.entries(ACCENTS).map(([k, [a, b]]) => `<button data-accent="${k}" class="${st.accent === k ? 'on' : ''}" style="background:linear-gradient(135deg,${a},${b})" aria-label="${k}"></button>`).join('')}</div>`)}
       ${opt('Чёрно-белая тема', 'Всё без цвета: интерфейс, обложки и плееры', tg('mono'))}${opt('Цвет под площадку', 'Плеер подкрашивается в цвет сервиса', tg('svcColor'))}${opt('Анимации', '', tg('anim'))}</div>` +
-    `<div class="sgrp"><h3>Библиотека</h3>${opt('Перенести с компьютера', 'В Lyrix на ПК: Настройки → Библиотека → Экспорт. Скинь файл на телефон и выбери его тут', '<label class="sbtn" style="display:grid;place-items:center">Импорт<input type="file" id="impFile" accept=".json,application/json" hidden></label>')}
+    `<div class="sgrp"><h3>Библиотека</h3>${opt('Перенести с компьютера', 'В Lyrqon на ПК: Настройки → Библиотека → Экспорт. Скинь файл на телефон и выбери его тут', '<label class="sbtn" style="display:grid;place-items:center">Импорт<input type="file" id="impFile" accept=".json,application/json" hidden></label>')}
       ${opt('Резервная копия', 'Сохранить библиотеку в файл', '<button class="sbtn" data-act="export">Экспорт</button>')}
       ${opt('История', `${S.history.length} треков`, '<button class="sbtn red" data-act="clearhist">Очистить</button>')}</div>` +
-    `<div class="sgrp"><h3>Как это работает</h3><div class="hint" style="margin:0 0 14px">YouTube Music и SoundCloud играют прямо в Lyrix. Spotify показывает свой плеер: без входа там 30-секундные отрывки, полные треки — по кнопке «Открыть в Spotify». Deezer и Apple Music открываются в своих приложениях. Если заблокировать экран, Safari может поставить YouTube на паузу — это ограничение iPhone.</div></div>`;
+    `<div class="sgrp"><h3>Как это работает</h3><div class="hint" style="margin:0 0 14px">YouTube Music и SoundCloud играют прямо в Lyrqon. Spotify показывает свой плеер: без входа там 30-секундные отрывки, полные треки — по кнопке «Открыть в Spotify». Deezer и Apple Music открываются в своих приложениях. Если заблокировать экран, Safari может поставить YouTube на паузу — это ограничение iPhone.</div></div>`;
   $('#impFile') && ($('#impFile').onchange = importFile);
   try { renderAccount(); } catch {}
-  $('#sets').insertAdjacentHTML('beforeend', `<div style="text-align:center;color:var(--mute);font-size:12px;padding:10px 0 4px">Lyrix для iPhone · версия ${APP_VER}</div>`);
+  $('#sets').insertAdjacentHTML('beforeend', `<div style="text-align:center;color:var(--mute);font-size:12px;padding:10px 0 4px">Lyrqon для iPhone · версия ${APP_VER}</div>`);
 }
 
 /* ================= плеер ================= */
@@ -381,7 +381,7 @@ function renderNp() {
   renderModes();
   if ('mediaSession' in navigator) {
     try {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: np.title || 'Lyrix', artist: np.artist || '', album: 'Lyrix', artwork: np.art ? [{ src: np.art, sizes: '512x512' }] : [] });
+      navigator.mediaSession.metadata = new MediaMetadata({ title: np.title || 'Lyrqon', artist: np.artist || '', album: 'Lyrqon', artwork: np.art ? [{ src: np.art, sizes: '512x512' }] : [] });
       navigator.mediaSession.playbackState = np.playing ? 'playing' : 'paused';
     } catch {}
   }
@@ -523,8 +523,8 @@ async function importFile(e) {
 }
 async function exportLib() {
   const data = JSON.stringify({ items: S.items, services: S.services }, null, 2);
-  const file = new File([data], 'lyrix-library.json', { type: 'application/json' });
-  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Библиотека Lyrix' }); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
+  const file = new File([data], 'lyrqon-library.json', { type: 'application/json' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Библиотека Lyrqon' }); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(data); toast('Скопировано в буфер обмена'); } catch { toast('Не получилось экспортировать'); }
 }
 
@@ -569,7 +569,7 @@ $('#qForm').addEventListener('submit', (e) => {
   $('#q').blur();
   window.open(SVC[qMode()].search(q), '_blank');
 });
-// вставка ссылки, когда приложение открыли с ссылкой в буфере: ?add=URL (через «Поделиться» → Lyrix не работает в PWA, но так можно из Быстрых команд)
+// вставка ссылки, когда приложение открыли с ссылкой в буфере: ?add=URL (через «Поделиться» → Lyrqon не работает в PWA, но так можно из Быстрых команд)
 const addParam = new URLSearchParams(location.search).get('add');
 if (addParam && parse(addParam)) setTimeout(() => addSheet(addParam), 600);
 
@@ -611,20 +611,20 @@ function queuePlay(key) {
   closeSheet();
 }
 
-/* ================= друзья (код LYRIX1: совместим с ПК) ================= */
+/* ================= друзья (код LYRQON1: совместим с ПК) ================= */
 S.friends = S.friends || [];
 const b64u = (u8) => { let s = ''; u8.forEach((b) => (s += String.fromCharCode(b))); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64u = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
 async function makeShareCode() {
   const data = { v: 1, app: 'lyrix', name: S.settings.myName || 'Друг', playlists: sorted().map((i) => ({ svc: i.svc, url: i.url, kind: i.kind, title: i.title, author: i.author || '', cover: i.cover || '' })) };
   const bytes = new TextEncoder().encode(JSON.stringify(data));
-  if (window.CompressionStream) { const comp = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); return 'LYRIX1:' + b64u(comp); }
+  if (window.CompressionStream) { const comp = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); return 'LYRQON1:' + b64u(comp); }
   return JSON.stringify(data);
 }
 async function readShareCode(text) {
   const t = (text || '').trim(); if (!t) return null;
   try {
-    let d; const m = t.match(/LYRIX1:([A-Za-z0-9_-]+)/);
+    let d; const m = t.match(/(?:LYRQON1|LYRIX1):([A-Za-z0-9_-]+)/);
     if (m) d = JSON.parse(await new Response(new Blob([unb64u(m[1])]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
     else d = JSON.parse(t);
     const list = d.playlists || d.items || []; if (!Array.isArray(list)) return null;
@@ -635,7 +635,7 @@ async function readShareCode(text) {
 function renderFriends() {
   const box = $('#frList'); if (!box) return;
   $('#frSub').textContent = S.friends.length ? `${S.friends.length} ${S.friends.length === 1 ? 'друг' : S.friends.length < 5 ? 'друга' : 'друзей'}` : 'Обменивайтесь плейлистами по коду';
-  if (!S.friends.length) { box.innerHTML = `<div class="empty"><b>Пока пусто</b>Попроси друга открыть Lyrix (на ПК или iPhone) → Друзья → «Мой код» и прислать его тебе. Потом нажми «Добавить друга».</div>`; return; }
+  if (!S.friends.length) { box.innerHTML = `<div class="empty"><b>Пока пусто</b>Попроси друга открыть Lyrqon (на ПК или iPhone) → Друзья → «Мой код» и прислать его тебе. Потом нажми «Добавить друга».</div>`; return; }
   box.innerHTML = S.friends.map((f, n) => `<button class="frc" data-fr="${n}" style="--i:${n}">
     <span class="fav">${f.avatar ? `<img src="${esc(f.avatar)}" alt="">` : esc((f.name || '?')[0].toUpperCase())}</span>
     <span class="fx"><b>${esc(f.name)}</b><small>${f.playlists.length} плейлистов · ${[...new Set(f.playlists.map((p) => SVC[p.svc] && SVC[p.svc].name))].filter(Boolean).slice(0, 3).join(', ')}</small></span>
@@ -652,7 +652,7 @@ function friendSheet(n) {
 }
 function addFriendSheet() {
   sheet(`<div class="shh"><h3>Добавить друга</h3><small>Вставь код, который прислал друг</small></div>
-    <textarea id="frCode" class="ta" placeholder="LYRIX1:…" rows="5"></textarea>
+    <textarea id="frCode" class="ta" placeholder="LYRQON1:…" rows="5"></textarea>
     <button class="sbtn wide" id="frPaste">Вставить из буфера</button><button class="sbtn wide prim" id="frOk">Добавить</button>`);
   $('#frPaste').onclick = async () => { try { $('#frCode').value = await navigator.clipboard.readText(); } catch { toast('Вставь вручную: долгий тап → Вставить'); } };
   $('#frOk').onclick = async () => {
@@ -783,7 +783,7 @@ document.addEventListener('click', (e) => {
 }, true);
 
 
-/* ================= облако: аккаунт, синхронизация, плейлисты Lyrix ================= */
+/* ================= облако: аккаунт, синхронизация, плейлисты Lyrqon ================= */
 const SB_URL = 'https://tmjcskqpmwibtnfvhnwu.supabase.co';
 const SB_KEY = 'sb_publishable_E1THWjk8w4G0gtPje6gFJA_GnNiCfXz';
 let sb = null, me = null, myProfile = null, cloudPulled = false, pushT = null;
@@ -818,17 +818,17 @@ async function onAuth() {
 function renderAccount() {
   const box = $('#sets'); if (!box) return;
   let html;
-  if (!sb) html = `<div class="sgrp acc"><h3>Аккаунт Lyrix</h3><div class="accnote">Подключаюсь к серверу…</div></div>`;
-  else if (!me) html = `<div class="sgrp acc"><h3>Аккаунт Lyrix</h3>
-    <div class="accnote">Войди, чтобы библиотека была одна на ПК и iPhone, и чтобы создавать плейлисты Lyrix с треками из любых площадок.</div>
+  if (!sb) html = `<div class="sgrp acc"><h3>Аккаунт Lyrqon</h3><div class="accnote">Подключаюсь к серверу…</div></div>`;
+  else if (!me) html = `<div class="sgrp acc"><h3>Аккаунт Lyrqon</h3>
+    <div class="accnote">Войди, чтобы библиотека была одна на ПК и iPhone, и чтобы создавать плейлисты Lyrqon с треками из любых площадок.</div>
     <input class="ainp" id="aEmail" type="email" autocomplete="email" placeholder="Почта" inputmode="email">
     <input class="ainp" id="aPass" type="password" autocomplete="current-password" placeholder="Пароль (от 6 символов)">
     <input class="ainp" id="aName" autocomplete="nickname" placeholder="Имя (для регистрации)">
     <div class="abtns"><button class="sbtn prim" id="aIn">Войти</button><button class="sbtn" id="aUp">Создать аккаунт</button></div>
     <div class="accnote" id="aMsg"></div></div>`;
-  else html = `<div class="sgrp acc"><h3>Аккаунт Lyrix</h3>
+  else html = `<div class="sgrp acc"><h3>Аккаунт Lyrqon</h3>
     <div class="accme"><span class="fav">${esc(((myProfile && myProfile.name) || me.email || '?')[0].toUpperCase())}</span><span class="fx"><b>${esc((myProfile && myProfile.name) || 'Без имени')}</b><small>${esc(me.email || '')}</small></span></div>
-    <div class="accnote">Библиотека синхронизируется с сервером. Плейлисты Lyrix — во вкладке «Библиотека».</div>
+    <div class="accnote">Библиотека синхронизируется с сервером. Плейлисты Lyrqon — во вкладке «Библиотека».</div>
     <div class="abtns"><button class="sbtn" id="aSync">Синхронизировать сейчас</button><button class="sbtn red" id="aOut">Выйти</button></div></div>`;
   box.insertAdjacentHTML('afterbegin', html);
   const msg = (t) => { const m = $('#aMsg'); if (m) m.textContent = t; };
@@ -836,7 +836,7 @@ function renderAccount() {
     const email = $('#aEmail').value.trim(), password = $('#aPass').value;
     if (!email || !password) return msg('Введи почту и пароль');
     msg('Вхожу…'); const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) msg(ruErr(error)); else toast('Ты вошёл в Lyrix');
+    if (error) msg(ruErr(error)); else toast('Ты вошёл в Lyrqon');
   };
   if ($('#aUp')) $('#aUp').onclick = async () => {
     const email = $('#aEmail').value.trim(), password = $('#aPass').value, name = $('#aName').value.trim() || email.split('@')[0];
@@ -876,7 +876,7 @@ async function cloudPull(force) {
   } catch (e) { if (force) toast(ruErr(e)); }
 }
 
-/* --- плейлисты Lyrix --- */
+/* --- плейлисты Lyrqon --- */
 async function loadLx() {
   if (!sb || !me) return renderLx();
   try {
@@ -902,9 +902,9 @@ function lxCover(p, items) {
 }
 function renderLx() {
   const box = $('#lxBox'); if (!box) return;
-  if (!me) { box.innerHTML = `<div class="lxhead"><h2>Плейлисты Lyrix</h2></div><button class="lxlogin" data-go="settings"><b>Войди в аккаунт Lyrix</b><span>Чтобы собирать свои плейлисты из треков YouTube, SoundCloud и Spotify вместе и слушать их с друзьями</span></button>`; return; }
+  if (!me) { box.innerHTML = `<div class="lxhead"><h2>Плейлисты Lyrqon</h2></div><button class="lxlogin" data-go="settings"><b>Войди в аккаунт Lyrqon</b><span>Чтобы собирать свои плейлисты из треков YouTube, SoundCloud и Spotify вместе и слушать их с друзьями</span></button>`; return; }
   const row = (p) => `<button class="lxrow" data-lx="${p.id}"><span class="lxc">${lxCover(p)}</span><span class="fx"><b>${esc(p.title)}</b><small>${p.count} ${p.count === 1 ? 'трек' : p.count > 1 && p.count < 5 ? 'трека' : 'треков'}${p.mine ? '' : p.role ? ' · общий' : ''}${p.is_public ? ' · публичный' : ''}</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button>`;
-  box.innerHTML = `<div class="lxhead"><h2>Плейлисты Lyrix</h2><button class="lxnew" data-act="lxnew">+ Создать</button></div>
+  box.innerHTML = `<div class="lxhead"><h2>Плейлисты Lyrqon</h2><button class="lxnew" data-act="lxnew">+ Создать</button></div>
     ${LX.mine.length ? LX.mine.map(row).join('') : `<div class="accnote" style="padding:4px 2px 10px">Создай плейлист и добавляй в него песни кнопкой «+» — с любой площадки.</div>`}
     <button class="lxjoin" data-act="lxjoin">Вступить по приглашению</button>
     ${LX.pub.length ? `<div class="lxhead" style="margin-top:14px"><h2>Публичные</h2></div>${LX.pub.slice(0, 20).map(row).join('')}` : ''}`;
@@ -924,7 +924,7 @@ async function openLx(pid) {
     const svcs = [...new Set(items.map((x) => x.svc))].filter((k) => SVC[k]);
     const canEdit = p.mine || p.role === 'editor';
     $('#plHead').innerHTML = `<div class="plcv lxbig">${lxCover(p, items)}</div>
-      <h2>${esc(p.title)}</h2><div class="pls">Плейлист Lyrix · ${items.length} ${items.length === 1 ? 'трек' : items.length > 1 && items.length < 5 ? 'трека' : 'треков'}${svcs.length ? ' · ' + svcs.map((k) => `<i class="dot" style="background:${SVC[k].c}"></i>`).join('') : ''}</div>
+      <h2>${esc(p.title)}</h2><div class="pls">Плейлист Lyrqon · ${items.length} ${items.length === 1 ? 'трек' : items.length > 1 && items.length < 5 ? 'трека' : 'треков'}${svcs.length ? ' · ' + svcs.map((k) => `<i class="dot" style="background:${SVC[k].c}"></i>`).join('') : ''}</div>
       <div class="plb"><button class="plgo" data-lxact="play" style="background:linear-gradient(120deg,var(--acc),var(--acc2));color:#fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Слушать</button><button class="plsh" data-lxact="shuffle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Перемешать</button></div>
       <div class="lxacts">${canEdit ? `<button data-lxact="addlink">+ Ссылка</button>` : ''}${p.mine || p.role ? `<button data-lxact="invite">Пригласить</button>` : `<button data-lxact="follow">Сохранить себе</button>`}${p.mine ? `<button data-lxact="public">${p.is_public ? 'Сделать личным' : 'Сделать публичным'}</button><button data-lxact="delete" class="red">Удалить</button>` : p.role ? `<button data-lxact="leave" class="red">Выйти</button>` : ''}</div>`;
   };
@@ -948,7 +948,7 @@ async function openLx(pid) {
 const lxTrack = (x) => ({ id: 'lx_' + x.id, svc: x.svc, url: x.url, kind: x.kind || 'track', title: x.title || 'Трек', author: x.author || '', cover: x.cover || '', temp: true, order: 0 });
 function lxPlay(pid, idx, shuffle) {
   let list = (LX.items[pid] || []).filter((x) => SVC[x.svc] && SVC[x.svc].play !== 'ext');
-  if (!list.length) return toast('В плейлисте пока нет треков, которые играют в Lyrix');
+  if (!list.length) return toast('В плейлисте пока нет треков, которые играют в Lyrqon');
   if (shuffle) { list = list.slice(); for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } idx = 0; }
   else if (idx != null) { const want = (LX.items[pid] || [])[idx]; idx = Math.max(0, list.indexOf(want)); }
   closePl();
@@ -966,7 +966,7 @@ function lxPrev() {
   const n = Math.max(0, L.idx - 1); playItem(lxTrack(L.list[n]), { lx: { ...L, idx: n } });
 }
 async function lxCreate(title, firstTrack) {
-  if (!me) { toast('Сначала войди в аккаунт Lyrix'); go('settings'); return null; }
+  if (!me) { toast('Сначала войди в аккаунт Lyrqon'); go('settings'); return null; }
   const id = (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
   const ins = await sb.from('playlists').insert({ id, title: title.slice(0, 120), owner: me.id });
   if (ins.error) { toast(ruErr(ins.error)); return null; }
@@ -985,7 +985,7 @@ async function lxAdd(pid, t, silent) {
   return true;
 }
 function newLxSheet(firstTrack) {
-  sheet(`<div class="shh"><h3>Новый плейлист Lyrix</h3><small>Можно добавлять треки с любых площадок</small></div>
+  sheet(`<div class="shh"><h3>Новый плейлист Lyrqon</h3><small>Можно добавлять треки с любых площадок</small></div>
     <input class="ainp" id="lxTitle" placeholder="Название" maxlength="120">
     <button class="sbtn wide prim" id="lxMake">Создать</button>`);
   setTimeout(() => $('#lxTitle') && $('#lxTitle').focus(), 350);
@@ -996,9 +996,9 @@ function addToSheet(t) {
   const s = SVC[t.svc] || SVC.yt;
   const editable = LX.mine.filter((p) => p.mine || p.role === 'editor');
   const head = `<div class="shh"><h3>Добавить в плейлист</h3><small><i class="dot" style="background:${s.c}"></i>${esc(t.title || 'Трек')}${t.author ? ' · ' + esc(t.author) : ''}</small></div>`;
-  const lx = !me ? `<button class="lxrow" data-go="settings" data-closesheet><span class="lxc"><div class="lxg">L</div></span><span class="fx"><b>Войти в аккаунт Lyrix</b><small>Плейлисты Lyrix хранятся на сервере</small></span></button>`
-    : `<div class="adsec">Плейлисты Lyrix</div>${editable.map((p) => `<button class="lxrow" data-addto="${p.id}"><span class="lxc">${lxCover(p)}</span><span class="fx"><b>${esc(p.title)}</b><small>${p.count} треков${p.mine ? '' : ' · общий'}</small></span></button>`).join('')}
-      <button class="lxrow" data-act="lxnewwith"><span class="lxc"><div class="lxg">+</div></span><span class="fx"><b>Новый плейлист Lyrix</b><small>Создать и сразу добавить</small></span></button>`;
+  const lx = !me ? `<button class="lxrow" data-go="settings" data-closesheet><span class="lxc"><div class="lxg">L</div></span><span class="fx"><b>Войти в аккаунт Lyrqon</b><small>Плейлисты Lyrqon хранятся на сервере</small></span></button>`
+    : `<div class="adsec">Плейлисты Lyrqon</div>${editable.map((p) => `<button class="lxrow" data-addto="${p.id}"><span class="lxc">${lxCover(p)}</span><span class="fx"><b>${esc(p.title)}</b><small>${p.count} треков${p.mine ? '' : ' · общий'}</small></span></button>`).join('')}
+      <button class="lxrow" data-act="lxnewwith"><span class="lxc"><div class="lxg">+</div></span><span class="fx"><b>Новый плейлист Lyrqon</b><small>Создать и сразу добавить</small></span></button>`;
   sheet(head + lx + `<div class="adsec">Свой плейлист в ${s.name}</div><button class="lxrow" data-openext="${esc(t.url)}"><span class="lxc">${icon(t.svc in SVC ? t.svc : 'yt')}</span><span class="fx"><b>Открыть в ${s.name}</b><small>Там нажми «Добавить в плейлист» — это делается в самом сервисе</small></span></button>`);
   LX.pending = t;
 }
@@ -1012,7 +1012,7 @@ async function currentTrack() {
   return null;
 }
 function joinSheet() {
-  if (!me) { toast('Сначала войди в аккаунт Lyrix'); return go('settings'); }
+  if (!me) { toast('Сначала войди в аккаунт Lyrqon'); return go('settings'); }
   sheet(`<div class="shh"><h3>Вступить в плейлист</h3><small>Вставь ссылку-приглашение или код</small></div><input class="ainp" id="joinCode" placeholder="https://…#join=… или код"><button class="sbtn wide prim" id="joinOk">Вступить</button>`);
   $('#joinOk').onclick = () => { const v = $('#joinCode').value.trim(); const m = v.match(/join=([a-z0-9]+)/i); joinLx(m ? m[1] : v); };
 }
@@ -1028,7 +1028,7 @@ async function lxAction(a) {
   if (a === 'play' || a === 'shuffle') return lxPlay(pid, 0, a === 'shuffle');
   if (a === 'invite') {
     const link = location.origin + location.pathname + '#join=' + p.invite_code;
-    const text = `Залетай в мой плейлист «${p.title}» в Lyrix: ${link}\nИли код: ${p.invite_code}`;
+    const text = `Залетай в мой плейлист «${p.title}» в Lyrqon: ${link}\nИли код: ${p.invite_code}`;
     if (navigator.share) { try { await navigator.share({ text }); return; } catch {} }
     try { await navigator.clipboard.writeText(text); toast('Приглашение скопировано'); } catch { sheet(`<div class="shh"><h3>Приглашение</h3><small>Скопируй и отправь другу</small></div><textarea class="ta" rows="4" readonly>${esc(text)}</textarea>`); }
   }
@@ -1057,16 +1057,16 @@ document.addEventListener('click', async (e) => {
   const pa = t.closest('[data-ptadd]'); if (pa) { e.stopImmediatePropagation(); const tr = (plTracks || [])[+pa.dataset.ptadd]; return addToSheet(tr); }
   if (t.closest('[data-closesheet]')) closeSheet();
   const act = t.closest('[data-act]') && t.closest('[data-act]').dataset.act;
-  if (act === 'lxnew') { e.stopImmediatePropagation(); if (!me) { toast('Сначала войди в аккаунт Lyrix'); return go('settings'); } return newLxSheet(null); }
+  if (act === 'lxnew') { e.stopImmediatePropagation(); if (!me) { toast('Сначала войди в аккаунт Lyrqon'); return go('settings'); } return newLxSheet(null); }
   if (act === 'lxnewwith') { e.stopImmediatePropagation(); return newLxSheet(LX.pending); }
   if (act === 'lxjoin') { e.stopImmediatePropagation(); return joinSheet(); }
-  if (act === 'addcur') { e.stopImmediatePropagation(); const tr = await currentTrack(); if (!tr) return toast(cur && cur.svc === 'sp' ? 'Spotify не говорит, какой трек играет — добавь его ссылкой в плейлисте Lyrix' : 'Сейчас ничего не играет'); return addToSheet(tr); }
+  if (act === 'addcur') { e.stopImmediatePropagation(); const tr = await currentTrack(); if (!tr) return toast(cur && cur.svc === 'sp' ? 'Spotify не говорит, какой трек играет — добавь его ссылкой в плейлисте Lyrqon' : 'Сейчас ничего не играет'); return addToSheet(tr); }
 }, true);
 // приглашение по ссылке #join=…
 (() => { const m = location.hash.match(/join=([a-z0-9]+)/i); if (m) { history.replaceState(null, '', location.pathname); const go_ = () => joinLx(m[1]); if (me) go_(); else { localStorage.setItem('lyrixJoin', m[1]); setTimeout(() => { if (!me) { toast('Войди в аккаунт — и плейлист откроется', 3500); go('settings'); } }, 2500); } } })();
 
 
-/* ================= друзья в Lyrix: код друга, «сейчас слушает», приватность ================= */
+/* ================= друзья в Lyrqon: код друга, «сейчас слушает», приватность ================= */
 const LF = { list: [], loaded: false, me: null, chan: null, t: null, sig: '', beat: 0, track: '', trackFor: '' };
 const LF_STALE = 3 * 60 * 1000;
 const agoRu = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'только что' : m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.round(m / 60)} ч назад` : `${Math.round(m / 1440)} дн назад`; };
@@ -1092,10 +1092,10 @@ setInterval(() => { if (me && !document.hidden && $('#friends').classList.contai
 
 function renderLf() {
   const box = $('#lfBox'); if (!box) return;
-  if (!me) { box.innerHTML = `<button class="lxlogin" data-go="settings"><b>Смотри, что слушают друзья</b><span>Войди в аккаунт Lyrix — добавляй друзей по коду и смотри, что у них играет прямо сейчас</span></button>`; return; }
+  if (!me) { box.innerHTML = `<button class="lxlogin" data-go="settings"><b>Смотри, что слушают друзья</b><span>Войди в аккаунт Lyrqon — добавляй друзей по коду и смотри, что у них играет прямо сейчас</span></button>`; return; }
   const share = !LF.me || LF.me.share_listening !== false;
   const focus = document.activeElement && document.activeElement.id === 'lfCode';
-  const list = !LF.loaded ? `<div class="lfempty">Загружаю…</div>` : !LF.list.length ? `<div class="lfempty">Пока нет друзей в Lyrix. Отправь другу свой код или введи его код — вы сразу увидите друг друга.</div>`
+  const list = !LF.loaded ? `<div class="lfempty">Загружаю…</div>` : !LF.list.length ? `<div class="lfempty">Пока нет друзей в Lyrqon. Отправь другу свой код или введи его код — вы сразу увидите друг друга.</div>`
     : LF.list.map((f, i) => {
       const fresh = f.updated_at && Date.now() - new Date(f.updated_at).getTime() < LF_STALE, live = f.title && f.playing && fresh, s = SVC[f.svc];
       const lbl = live ? 'Слушает сейчас' : f.title ? `Слушал ${agoRu(new Date(f.updated_at).getTime())}` : 'Пока ничего не слушал или скрывает';
@@ -1112,7 +1112,7 @@ function renderLf() {
 document.addEventListener('click', async (e) => {
   const a = e.target.closest('[data-lfa]')?.dataset.lfa;
   if (a === 'copy' && LF.me) {
-    const text = `Добавь меня в друзья в Lyrix: мой код ${LF.me.friend_code}\nhttps://xarlikvin11-hash.github.io`;
+    const text = `Добавь меня в друзья в Lyrqon: мой код ${LF.me.friend_code}\nhttps://xarlikvin11-hash.github.io`;
     if (navigator.share) { try { await navigator.share({ text }); return; } catch {} }
     try { await navigator.clipboard.writeText(text); toast('Код скопирован'); } catch { toast(LF.me.friend_code); }
     return;

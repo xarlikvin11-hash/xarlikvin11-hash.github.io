@@ -1,6 +1,6 @@
-// Кэш оболочки приложения: Lyrix открывается мгновенно, даже при плохом интернете
-const V = 'lyrix-v10';
-const SHELL = ['./', 'index.html', 'app.js?v=10', 'manifest.webmanifest', 'logo.png?v=8', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png',
+// Кэш оболочки приложения: Lyrqon открывается мгновенно, даже при плохом интернете
+const V = 'lyrix-v11';
+const SHELL = ['./', 'index.html', 'app.js?v=11', 'manifest.webmanifest', 'logo.png?v=8', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png',
   'fonts/unbounded-latin-wght-normal.woff2', 'fonts/unbounded-cyrillic-wght-normal.woff2', 'fonts/manrope-latin-wght-normal.woff2', 'fonts/manrope-cyrillic-wght-normal.woff2'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
