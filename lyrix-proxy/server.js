@@ -5,7 +5,8 @@ const KEY = process.env.LX_KEY || '';
 const PORT = process.env.PORT || 10000;
 const UPSTREAM = 'https://api-v2.soundcloud.com';
 const ALLOWED_ORIGINS = /^https:\/\/(www\.|m\.)?soundcloud\.com$/;
-const PASS_REQ = ['authorization', 'accept', 'content-type', 'accept-language'];
+// какие заголовки браузера НЕ передаём в SoundCloud (служебные); остальные — передаём как есть
+const DROP_REQ = /^(host|connection|content-length|origin|referer|cookie|x-lx-key|x-forwarded-.*|x-real-ip|true-client-ip|cf-.*|rndr-.*|x-request-id|via|forwarded|accept-encoding|user-agent|sec-.*|transfer-encoding|keep-alive|upgrade|te|trailer|proxy-.*)$/i;
 const selfBase = (req) => 'https://' + (req.headers['x-forwarded-host'] || req.headers.host);
 const hits = new Map(); // простая защита от перегрузки: не больше 600 запросов в минуту с одного адреса
 
@@ -15,7 +16,8 @@ function cors(req, res) {
   res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type, accept, x-lx-key, x-requested-with, range');
+  res.setHeader('Access-Control-Allow-Headers', req.headers['access-control-request-headers'] || 'authorization, content-type, accept, x-lx-key, x-requested-with, range');
+  res.setHeader('Access-Control-Allow-Private-Network', 'true');
   res.setHeader('Access-Control-Expose-Headers', 'content-length, content-range, accept-ranges');
   res.setHeader('Access-Control-Max-Age', '86400');
 }
@@ -74,7 +76,7 @@ http.createServer(async (req, res) => {
   u.searchParams.delete('lxk');
   const target = UPSTREAM + u.pathname.slice(3) + (u.searchParams.toString() ? '?' + u.searchParams : '');
   const headers = { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36', origin: 'https://soundcloud.com', referer: 'https://soundcloud.com/' };
-  for (const k of PASS_REQ) if (req.headers[k]) headers[k] = req.headers[k];
+  for (const [k, v] of Object.entries(req.headers)) if (!DROP_REQ.test(k) && typeof v === 'string') headers[k] = v;
   let body;
   if (!['GET', 'HEAD'].includes(req.method)) { const chunks = []; for await (const c of req) chunks.push(c); body = Buffer.concat(chunks); if (body.length > 1e6) { res.writeHead(413); return res.end(); } }
   try {
