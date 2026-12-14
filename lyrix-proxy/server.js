@@ -12,6 +12,7 @@ function cors(req, res) {
   const o = req.headers.origin || '';
   res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGINS.test(o) ? o : 'https://soundcloud.com');
   res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type, accept, x-lx-key, x-requested-with');
   res.setHeader('Access-Control-Max-Age', '86400');
