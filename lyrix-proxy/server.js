@@ -32,6 +32,7 @@ async function cdn(req, res, u) {
   if (req.headers.range) headers.range = req.headers.range;
   try {
     const r = await fetch(t, { headers, redirect: 'follow' });
+    if (!r.ok) console.log('cdn upstream', r.status, t.hostname, t.pathname.slice(-40));
     const ct = r.headers.get('content-type') || '';
     if (/mpegurl/i.test(ct) || /\.m3u8$/i.test(t.pathname)) {
       // все кусочки звука из плейлиста тоже идут через этот сервер
@@ -57,6 +58,7 @@ async function cdn(req, res, u) {
 
 http.createServer(async (req, res) => {
   cors(req, res);
+  { const p = (req.url || '').split('?')[0]; res.on('finish', () => { if (p !== '/ping') console.log(req.method, p.slice(0, 70), res.statusCode); }); }
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/ping' || u.pathname === '/') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
